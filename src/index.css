@@ -1,0 +1,469 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --navaras-primary: #FF9933;
+  --navaras-secondary: #000080;
+  --navaras-accent: #138808;
+  --navaras-bg: #080B16;
+  --navaras-font-heading: "Plus Jakarta Sans", "Sora", system-ui, sans-serif;
+  --navaras-font-body: "DM Sans", "Manrope", system-ui, sans-serif;
+  --navaras-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@theme {
+  --font-display: var(--navaras-font-heading);
+  --font-sans: var(--navaras-font-body);
+  --font-secondary: "Manrope", "DM Sans", system-ui, sans-serif;
+  --font-sora: "Sora", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-navy: #080B16;
+  --color-navy-deep: #080B16;
+  --color-navy-surface: #0D1326;
+  --color-navy-elevated: #141C33;
+  --color-brand-violet: #000080;
+  --color-brand-violet-hover: #0B1966;
+  --color-brand-cyan: #138808;
+  --color-brand-pink: #FF9933;
+
+  /* Official Indian Tricolor Identity Tokens */
+  --color-saffron: #FF9933;
+  --color-india-white: #FFFFFF;
+  --color-india-green: #138808;
+  --color-chakra-blue: #000080;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--navaras-font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-padding-top: 5.5rem;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--navaras-font-heading);
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+
+  button, a {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid #FF9933;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Refined tricolor scrollbar */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(8, 11, 22, 0.06);
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(255, 153, 51, 0.55), rgba(0, 0, 128, 0.45), rgba(19, 136, 8, 0.55));
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(255, 153, 51, 0.8), rgba(0, 0, 128, 0.7), rgba(19, 136, 8, 0.8));
+}
+
+/* Subtle architectural grid background */
+.navaras-grid {
+  background-image:
+    linear-gradient(to right, rgba(8, 11, 22, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(8, 11, 22, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.dark .navaras-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Optical glass surface for navigation & overlays */
+.navaras-glass {
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+/* Respectful abstract Indian Tricolor ambient background lighting */
+.tricolor-ambient {
+  background-image:
+    radial-gradient(640px circle at 6% 8%, rgba(255, 153, 51, 0.14), transparent 55%),
+    radial-gradient(480px circle at 50% 4%, rgba(255, 255, 255, 0.06), transparent 50%),
+    radial-gradient(640px circle at 94% 92%, rgba(19, 136, 8, 0.14), transparent 55%),
+    radial-gradient(420px circle at 82% 18%, rgba(0, 0, 128, 0.10), transparent 55%);
+}
+
+.dark .tricolor-ambient {
+  background-image:
+    radial-gradient(720px circle at 5% 6%, rgba(255, 153, 51, 0.15), transparent 56%),
+    radial-gradient(500px circle at 52% 2%, rgba(255, 255, 255, 0.045), transparent 50%),
+    radial-gradient(720px circle at 95% 94%, rgba(19, 136, 8, 0.16), transparent 56%),
+    radial-gradient(520px circle at 84% 16%, rgba(0, 0, 128, 0.24), transparent 58%);
+}
+
+/* Crisp tricolor hairline accent */
+.tricolor-hairline {
+  background: linear-gradient(
+    90deg,
+    #FF9933 0%,
+    #FF9933 32%,
+    #FFFFFF 38%,
+    #FFFFFF 62%,
+    #138808 68%,
+    #138808 100%
+  );
+}
+
+.tricolor-glow-bar {
+  background: linear-gradient(90deg, #FF9933 0%, #FFFFFF 50%, #138808 100%);
+}
+
+/* Subtle shimmering tricolor band for active highlights */
+@keyframes tricolor-shimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.tricolor-shimmer-line {
+  background: linear-gradient(90deg, #FF9933, #FFFFFF, #000080, #FFFFFF, #138808, #FF9933);
+  background-size: 240% 100%;
+  animation: tricolor-shimmer 12s linear infinite;
+}
+
+/* ================================================================
+   PREMIUM ANIMATED BUTTON SYSTEM
+   Smooth sheen sweep, compositor lift, tactile press & focus ring
+   ================================================================ */
+.btn-navaras {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  font-family: var(--navaras-font-heading);
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition:
+    transform 180ms var(--navaras-ease),
+    box-shadow 220ms var(--navaras-ease),
+    background-color 180ms var(--navaras-ease),
+    border-color 180ms var(--navaras-ease),
+    color 180ms var(--navaras-ease);
+}
+
+.btn-navaras::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 80%
+  );
+  transform: translateX(-130%);
+  transition: transform 620ms var(--navaras-ease);
+  pointer-events: none;
+}
+
+.btn-navaras:hover::before {
+  transform: translateX(130%);
+}
+
+.btn-navaras:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.btn-navaras:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.btn-navaras:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-navaras-primary {
+  background: linear-gradient(135deg, #080B16 0%, #0F1C4D 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 22px -6px rgba(8, 11, 22, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.btn-navaras-primary:hover:not(:disabled) {
+  box-shadow: 0 14px 28px -8px rgba(0, 0, 128, 0.46), 0 0 0 1px rgba(255, 153, 51, 0.45);
+}
+
+.dark .btn-navaras-primary {
+  background: linear-gradient(135deg, #FF9933 0%, #F97316 100%);
+  color: #080B16;
+  box-shadow: 0 8px 24px -6px rgba(255, 153, 51, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.dark .btn-navaras-primary:hover:not(:disabled) {
+  box-shadow: 0 14px 30px -8px rgba(255, 153, 51, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.45);
+}
+
+.btn-navaras-saffron {
+  background: linear-gradient(135deg, #FF9933 0%, #F57C00 100%);
+  color: #080B16;
+  box-shadow: 0 8px 22px -6px rgba(255, 153, 51, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.btn-navaras-saffron:hover:not(:disabled) {
+  box-shadow: 0 14px 28px -8px rgba(255, 122, 0, 0.56);
+}
+
+.btn-navaras-green {
+  background: linear-gradient(135deg, #138808 0%, #0D6B05 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 22px -6px rgba(19, 136, 8, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.btn-navaras-green:hover:not(:disabled) {
+  box-shadow: 0 14px 28px -8px rgba(19, 136, 8, 0.52);
+}
+
+.btn-navaras-navy {
+  background: linear-gradient(135deg, #000080 0%, #0D1E6B 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 128, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.btn-navaras-navy:hover:not(:disabled) {
+  box-shadow: 0 14px 28px -8px rgba(0, 0, 128, 0.52);
+}
+
+.btn-navaras-outline {
+  background-color: rgba(255, 255, 255, 0.88);
+  color: #080B16;
+  border: 1px solid rgba(8, 11, 22, 0.16);
+  box-shadow: 0 4px 12px -4px rgba(8, 11, 22, 0.08);
+}
+
+.btn-navaras-outline:hover:not(:disabled) {
+  border-color: rgba(255, 153, 51, 0.7);
+  background-color: #FFFFFF;
+  box-shadow: 0 10px 22px -8px rgba(8, 11, 22, 0.16);
+}
+
+.dark .btn-navaras-outline {
+  background-color: rgba(13, 19, 38, 0.82);
+  color: #F8FAFC;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.dark .btn-navaras-outline:hover:not(:disabled) {
+  border-color: rgba(255, 153, 51, 0.75);
+  background-color: rgba(20, 28, 51, 0.96);
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.5);
+}
+
+/* Header navigation sliding underline */
+.navaras-nav-link {
+  position: relative;
+  padding-block: 0.35rem;
+  transition: color 180ms var(--navaras-ease);
+}
+
+.navaras-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #FF9933, #000080, #138808);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 240ms var(--navaras-ease);
+}
+
+.dark .navaras-nav-link::after {
+  background: linear-gradient(90deg, #FF9933, #FFFFFF, #138808);
+}
+
+.navaras-nav-link:hover::after,
+.navaras-nav-link[data-active="true"]::after {
+  transform: scaleX(1);
+}
+
+/* Frosted glass surface helper for pages sitting over the Indian Flag */
+.navaras-flag-card {
+  background-color: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+}
+
+.dark .navaras-flag-card {
+  background-color: rgba(9, 13, 28, 0.80);
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+}
+
+/* Smooth interactive card elevation */
+.navaras-card-interactive {
+  transition:
+    transform 240ms var(--navaras-ease),
+    box-shadow 260ms var(--navaras-ease),
+    border-color 220ms var(--navaras-ease);
+}
+
+.navaras-card-interactive:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 38px -18px rgba(8, 11, 22, 0.22);
+}
+
+.dark .navaras-card-interactive:hover {
+  box-shadow: 0 22px 42px -18px rgba(0, 0, 0, 0.58);
+}
+
+/* Smooth tricolor wave gradient animation */
+@keyframes tricolor-wave-drift {
+  0% { transform: translate3d(-4%, 0, 0) scale(1.04); }
+  50% { transform: translate3d(4%, -2%, 0) scale(1.08); }
+  100% { transform: translate3d(-4%, 0, 0) scale(1.04); }
+}
+
+.tricolor-wave-layer {
+  animation: tricolor-wave-drift 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes tricolor-particle-float {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.35; }
+  50% { transform: translate3d(0, -14px, 0); opacity: 0.78; }
+}
+
+.tricolor-particle {
+  animation: tricolor-particle-float 7s ease-in-out infinite;
+}
+
+/* Slow, respectful Ashoka Chakra motif rotation honoring reduced motion */
+@keyframes chakra-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.chakra-slow-spin {
+  animation: chakra-rotate 120s linear infinite;
+  will-change: transform;
+}
+
+/* Subtle woven cotton/khadi cloth micro-texture */
+.flag-cloth-weave {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.08) 0px,
+      rgba(255, 255, 255, 0.08) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(8, 11, 22, 0.05) 0px,
+      rgba(8, 11, 22, 0.05) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+}
+
+/* Realistic Indian flag silk fold & breeze wave (compositor-only transforms) */
+@keyframes flag-fabric-wave-a {
+  0% { transform: translate3d(-4%, -1%, 0) skewX(-2deg); }
+  50% { transform: translate3d(4%, 1%, 0) skewX(2deg); }
+  100% { transform: translate3d(-4%, -1%, 0) skewX(-2deg); }
+}
+
+@keyframes flag-fabric-wave-b {
+  0% { transform: translate3d(3%, 0.8%, 0) scale(1.03); }
+  50% { transform: translate3d(-3%, -0.8%, 0) scale(1.06); }
+  100% { transform: translate3d(3%, 0.8%, 0) scale(1.03); }
+}
+
+.flag-wave-primary {
+  background: linear-gradient(
+    108deg,
+    rgba(255, 255, 255, 0.00) 0%,
+    rgba(255, 255, 255, 0.22) 14%,
+    rgba(8, 11, 22, 0.14) 27%,
+    rgba(255, 255, 255, 0.26) 42%,
+    rgba(8, 11, 22, 0.16) 56%,
+    rgba(255, 255, 255, 0.22) 71%,
+    rgba(8, 11, 22, 0.13) 85%,
+    rgba(255, 255, 255, 0.00) 100%
+  );
+  animation: flag-fabric-wave-a 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.flag-wave-secondary {
+  background: linear-gradient(
+    74deg,
+    rgba(255, 255, 255, 0.00) 0%,
+    rgba(8, 11, 22, 0.09) 22%,
+    rgba(255, 255, 255, 0.16) 44%,
+    rgba(8, 11, 22, 0.10) 68%,
+    rgba(255, 255, 255, 0.12) 86%,
+    rgba(255, 255, 255, 0.00) 100%
+  );
+  animation: flag-fabric-wave-b 19s ease-in-out infinite;
+  will-change: transform;
+}
+
+.flag-wave-static {
+  background: linear-gradient(
+    108deg,
+    rgba(255, 255, 255, 0.00) 0%,
+    rgba(255, 255, 255, 0.14) 20%,
+    rgba(8, 11, 22, 0.08) 40%,
+    rgba(255, 255, 255, 0.16) 62%,
+    rgba(8, 11, 22, 0.07) 82%,
+    rgba(255, 255, 255, 0.00) 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .chakra-slow-spin,
+  .tricolor-wave-layer,
+  .tricolor-particle,
+  .flag-wave-primary,
+  .flag-wave-secondary,
+  .tricolor-shimmer-line {
+    animation: none !important;
+    transform: none !important;
+  }
+  .btn-navaras,
+  .btn-navaras::before,
+  .navaras-card-interactive,
+  .navaras-nav-link::after {
+    transition: none !important;
+  }
+}

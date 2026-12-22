@@ -1,0 +1,17 @@
+{
+  "name": "NAVARAS – Campus Innovators",
+  "short_name": "NAVARAS",
+  "description": "Where Ideas Connect, Innovation Begins. A collaborative campus innovation platform for students, builders, mentors, and creators.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080B16",
+  "theme_color": "#8B5CF6",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
