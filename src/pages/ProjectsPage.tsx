@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Heart, MessageSquare, Plus, Search, Star } from 'lucide-react';
 import { MediaFrame } from '../components/MediaFrame';
+import { RankMedalCrest } from '../components/ranks/RankMedalCrest';
+import { fetchRankDirectory } from '../lib/dailyMissionsClient';
 import { PROJECT_CATEGORIES } from '../lib/constants';
+import type { RankDirectoryEntry } from '../lib/rankSystem';
 import type { ProjectItem } from '../types';
 
 interface ProjectsPageProps {
@@ -21,10 +24,21 @@ export function ProjectsPage({
 }: ProjectsPageProps) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(initialCategory || 'All');
+  const [rankDir, setRankDir] = useState<Record<string, RankDirectoryEntry>>({});
 
   useEffect(() => {
     if (initialCategory) setCategory(initialCategory);
   }, [initialCategory]);
+
+  useEffect(() => {
+    let active = true;
+    fetchRankDirectory().then((dir) => {
+      if (active) setRankDir(dir);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -57,7 +71,7 @@ export function ProjectsPage({
 
         <button
           onClick={onSubmitNewProject}
-          className="btn-navaras btn-navaras-primary px-6 py-3 text-sm"
+          className="btn-primary px-6 py-3 text-sm shrink-0"
         >
           <Plus className="w-4 h-4" />
           Submit Project
@@ -104,7 +118,7 @@ export function ProjectsPage({
           <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">Try another category or submit your own project to showcase it.</p>
           <button
             onClick={() => { setCategory('All'); setSearch(''); }}
-            className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-[#0B1020] dark:text-white"
+            className="btn-secondary px-5 py-2 text-xs"
           >
             Reset Filters
           </button>
@@ -122,6 +136,15 @@ export function ProjectsPage({
                 <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-2">
                   <span>{project.category}</span>
                   <span aria-hidden="true">·</span>
+                  {rankDir[project.ownerId] && (
+                    <RankMedalCrest
+                      tierId={rankDir[project.ownerId].tierId}
+                      divisionLabel={rankDir[project.ownerId].divisionLabel}
+                      stars={rankDir[project.ownerId].stars}
+                      size="xs"
+                      interactive={false}
+                    />
+                  )}
                   <span className="truncate">{project.leaderName}</span>
                 </div>
                 <h2 className="text-lg font-semibold text-[#0B1020] dark:text-white mb-2 group-hover:text-[#7657FF] dark:group-hover:text-[#00D4FF] transition-colors">

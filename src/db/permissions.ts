@@ -49,7 +49,9 @@ export type NavarasPermission =
   | 'view_platform_scale_analytics'
   | 'submit_ideas'
   | 'submit_projects'
-  | 'register_events';
+  | 'register_events'
+  | 'manage_daily_tasks'
+  | 'review_task_submissions';
 
 export const ALL_PERMISSIONS: { key: NavarasPermission; label: string; group: string }[] = [
   { key: 'full_access', label: 'Full Platform Access', group: 'System' },
@@ -89,6 +91,8 @@ export const ALL_PERMISSIONS: { key: NavarasPermission; label: string; group: st
   { key: 'submit_ideas', label: 'Submit Ideas', group: 'Student' },
   { key: 'submit_projects', label: 'Showcase Projects', group: 'Student' },
   { key: 'register_events', label: 'Register for Events', group: 'Student' },
+  { key: 'manage_daily_tasks', label: 'Manage Daily Missions', group: 'Daily Missions' },
+  { key: 'review_task_submissions', label: 'Review Task Submissions', group: 'Daily Missions' },
 ];
 
 export interface RoleDefinitionDTO {
@@ -153,6 +157,8 @@ export const DEFAULT_ROLE_DEFINITIONS: RoleDefinitionDTO[] = [
       'manage_teams',
       'issue_badges',
       'view_platform_scale_analytics',
+      'manage_daily_tasks',
+      'review_task_submissions',
       'submit_ideas',
       'submit_projects',
       'register_events',
@@ -173,6 +179,8 @@ export const DEFAULT_ROLE_DEFINITIONS: RoleDefinitionDTO[] = [
       'review_ideas',
       'feature_ideas',
       'mentor_projects',
+      'manage_daily_tasks',
+      'review_task_submissions',
       'manage_meetings',
       'view_analytics',
       'submit_ideas',
@@ -194,6 +202,8 @@ export const DEFAULT_ROLE_DEFINITIONS: RoleDefinitionDTO[] = [
       'verify_college_projects',
       'verify_students',
       'review_projects',
+      'manage_daily_tasks',
+      'review_task_submissions',
       'manage_events',
       'manage_announcements',
       'view_analytics',
@@ -255,6 +265,7 @@ export const DEFAULT_ROLE_DEFINITIONS: RoleDefinitionDTO[] = [
       'review_ideas',
       'manage_teams',
       'issue_badges',
+      'review_task_submissions',
       'submit_ideas',
       'submit_projects',
       'register_events',
@@ -293,6 +304,8 @@ export const DEFAULT_ROLE_DEFINITIONS: RoleDefinitionDTO[] = [
       'feature_ideas',
       'review_projects',
       'manage_opportunities',
+      'manage_daily_tasks',
+      'review_task_submissions',
       'view_analytics',
       'submit_ideas',
       'submit_projects',
@@ -376,6 +389,8 @@ export const CONSOLE_ACCESS_PERMISSIONS: NavarasPermission[] = [
   'manage_teams',
   'issue_badges',
   'view_platform_scale_analytics',
+  'manage_daily_tasks',
+  'review_task_submissions',
 ];
 
 export interface AppearanceConfigDTO {

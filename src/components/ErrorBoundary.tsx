@@ -45,7 +45,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
             </p>
             <button
               onClick={() => this.setState({ hasError: false, message: '' })}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#7657FF] hover:bg-[#6241F5] text-white px-5 py-2.5 text-sm font-medium transition-colors"
+              className="btn-primary px-6 py-2.5 text-sm"
             >
               <RotateCcw className="w-4 h-4" />
               Try Again

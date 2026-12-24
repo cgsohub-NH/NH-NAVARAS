@@ -8,6 +8,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { BrandLogo } from './components/BrandLogo';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
+import { MobileBottomNav } from './components/mobile/MobileBottomNav';
+import { OfflineIndicator } from './components/mobile/OfflineIndicator';
 import { ProjectDetailModal } from './components/ProjectDetailModal';
 import { ProjectFormModal } from './components/ProjectFormModal';
 import { EventDetailModal } from './components/EventDetailModal';
@@ -25,6 +27,7 @@ import { AdminDashboard } from './pages/AdminDashboard';
 import { OpportunitiesPage } from './pages/OpportunitiesPage';
 import { QuestionsPage } from './pages/QuestionsPage';
 import { TasksPage } from './pages/TasksPage';
+import { MissionsPage } from './pages/MissionsPage';
 import { SkillsPage } from './pages/SkillsPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
 import { PublicProfilePage } from './pages/PublicProfilePage';
@@ -34,6 +37,12 @@ import { CertificatesPage } from './pages/CertificatesPage';
 import { VerifyCertificatePage } from './pages/VerifyCertificatePage';
 import { BusinessHubPage } from './pages/BusinessHubPage';
 import { TeamsPage } from './pages/TeamsPage';
+import { LearnPage } from './pages/LearnPage';
+import { CareerPage } from './pages/CareerPage';
+import { VenturesPage } from './pages/VenturesPage';
+import { NetworkPage } from './pages/NetworkPage';
+import { CompetitionsPage } from './pages/CompetitionsPage';
+import { PlansPage } from './pages/PlansPage';
 import { DEFAULT_SITE_STATS } from './lib/constants';
 import {
   createProject,
@@ -59,6 +68,7 @@ const VALID_ROUTES: PageRoute[] = [
   '/opportunities',
   '/questions',
   '/tasks',
+  '/missions',
   '/skills',
   '/leaderboard',
   '/certificates',
@@ -72,20 +82,33 @@ const VALID_ROUTES: PageRoute[] = [
   '/profile',
   '/business',
   '/teams',
+  '/learn',
+  '/career',
+  '/ventures',
+  '/network',
+  '/competitions',
+  '/plans',
 ];
 
-function parseLocation(): { route: PageRoute; profileUid: string | null; verifyCertId: string | null } {
+function parseLocation(): {
+  route: PageRoute;
+  profileUid: string | null;
+  verifyCertId: string | null;
+  tabQuery: string | null;
+} {
   const path = window.location.pathname;
+  const params = new URLSearchParams(window.location.search);
+  const tabQuery = params.get('tab');
   if (path.startsWith('/profile/')) {
     const uid = path.slice('/profile/'.length).trim();
-    if (uid) return { route: '/profile', profileUid: uid, verifyCertId: null };
+    if (uid) return { route: '/profile', profileUid: uid, verifyCertId: null, tabQuery };
   }
   if (path.startsWith('/verify/')) {
     const certId = decodeURIComponent(path.slice('/verify/'.length).trim());
-    if (certId) return { route: '/verify', profileUid: null, verifyCertId: certId };
+    if (certId) return { route: '/verify', profileUid: null, verifyCertId: certId, tabQuery };
   }
   const typed = path as PageRoute;
-  return { route: VALID_ROUTES.includes(typed) ? typed : '/', profileUid: null, verifyCertId: null };
+  return { route: VALID_ROUTES.includes(typed) ? typed : '/', profileUid: null, verifyCertId: null, tabQuery };
 }
 
 const ROUTE_TITLES: Record<PageRoute, string> = {
@@ -98,7 +121,8 @@ const ROUTE_TITLES: Record<PageRoute, string> = {
   '/projects': 'Project Showcase | NAVARAS – Campus Innovators',
   '/opportunities': 'Opportunities | NAVARAS – Campus Innovators',
   '/questions': 'Ask Seniors | NAVARAS – Campus Innovators',
-  '/tasks': 'Task Workspace | NAVARAS – Campus Innovators',
+  '/tasks': 'Daily Missions & Task Workspace | NAVARAS – Campus Innovators',
+  '/missions': 'Daily Missions & Challenges | NAVARAS – Campus Innovators',
   '/skills': 'Skills Tracker | NAVARAS – Campus Innovators',
   '/leaderboard': 'Leaderboard | NAVARAS – Campus Innovators',
   '/certificates': 'Certificates & Verification | NAVARAS – Campus Innovators',
@@ -112,6 +136,12 @@ const ROUTE_TITLES: Record<PageRoute, string> = {
   '/profile': 'Member Profile | NAVARAS – Campus Innovators',
   '/business': 'Business Hub | NAVARAS – Campus Innovators',
   '/teams': 'Team Formation & Collaboration | NAVARAS – Campus Innovators',
+  '/learn': 'Learning Hub | NAVARAS – One Platform. Multiple Opportunities.',
+  '/career': 'Career, Jobs & Resume Builder | NAVARAS',
+  '/ventures': 'Ventures, Startups & Co-Founders | NAVARAS',
+  '/network': 'Network, Mentors & Direct Messaging | NAVARAS',
+  '/competitions': 'Competitions & Innovation Challenges | NAVARAS',
+  '/plans': 'Plans & Memberships | NAVARAS',
 };
 
 function AppContent() {
@@ -119,7 +149,12 @@ function AppContent() {
   const { appearance } = useAppearance();
   const { showToast } = useToast();
 
-  const [loc, setLoc] = useState<{ route: PageRoute; profileUid: string | null; verifyCertId: string | null }>(parseLocation);
+  const [loc, setLoc] = useState<{
+    route: PageRoute;
+    profileUid: string | null;
+    verifyCertId: string | null;
+    tabQuery: string | null;
+  }>(parseLocation);
   const route = loc.route;
   const [stats, setStats] = useState<SiteStats>(DEFAULT_SITE_STATS);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
@@ -140,17 +175,20 @@ function AppContent() {
   const [projectFormOpen, setProjectFormOpen] = useState(false);
   const [activeEvent, setActiveEvent] = useState<EventItem | null>(null);
 
-  const navigate = useCallback((next: PageRoute) => {
-    setLoc({ route: next, profileUid: null, verifyCertId: null });
-    if (window.location.pathname !== next) {
-      window.history.pushState({}, '', next);
+  const navigate = useCallback((next: PageRoute, query?: string) => {
+    const normalizedQuery = query ? (query.startsWith('?') ? query : `?${query}`) : '';
+    const params = new URLSearchParams(normalizedQuery);
+    setLoc({ route: next, profileUid: null, verifyCertId: null, tabQuery: params.get('tab') });
+    const fullUrl = `${next}${normalizedQuery}`;
+    if (`${window.location.pathname}${window.location.search}` !== fullUrl) {
+      window.history.pushState({}, '', fullUrl);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   const openProfile = useCallback((uid: string) => {
     if (!uid || uid === 'sample_owner') return;
-    setLoc({ route: '/profile', profileUid: uid, verifyCertId: null });
+    setLoc({ route: '/profile', profileUid: uid, verifyCertId: null, tabQuery: null });
     const nextPath = `/profile/${uid}`;
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
@@ -161,7 +199,7 @@ function AppContent() {
   const openVerify = useCallback((certId: string) => {
     const clean = certId.trim();
     if (!clean) return;
-    setLoc({ route: '/verify', profileUid: null, verifyCertId: clean });
+    setLoc({ route: '/verify', profileUid: null, verifyCertId: clean, tabQuery: null });
     const nextPath = `/verify/${encodeURIComponent(clean)}`;
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
@@ -285,7 +323,7 @@ function AppContent() {
         animate={appearance.showTricolorAnimation}
         intensity={appearance.animationIntensity}
       />
-      <div className="relative z-10 min-h-screen flex flex-col">
+      <div className={`relative z-10 min-h-screen flex flex-col ${route !== '/admin' ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
       <Navbar currentRoute={route} onNavigate={navigate} />
 
       <main className="flex-1">
@@ -299,6 +337,7 @@ function AppContent() {
               onNavigate={navigate}
               onSelectProject={setActiveProject}
               onSelectEvent={setActiveEvent}
+              onOpenProfile={openProfile}
             />
           )}
           {route === '/about' && <AboutPage onNavigate={navigate} />}
@@ -342,6 +381,7 @@ function AppContent() {
             <QuestionsPage onNavigate={navigate} onOpenProfile={openProfile} />
           )}
           {route === '/tasks' && <TasksPage onNavigate={navigate} />}
+          {route === '/missions' && <MissionsPage onNavigate={navigate} />}
           {route === '/skills' && <SkillsPage onNavigate={navigate} />}
           {route === '/leaderboard' && (
             <LeaderboardPage
@@ -375,6 +415,7 @@ function AppContent() {
           {route === '/dashboard' && (
             <StudentDashboard
               allProjects={projects}
+              requestedTab={loc.tabQuery}
               onNavigate={navigate}
               onSubmitProject={handleOpenSubmitProject}
               onEditProject={(proj) => {
@@ -391,6 +432,12 @@ function AppContent() {
           )}
           {route === '/business' && <BusinessHubPage onNavigate={navigate} />}
           {route === '/teams' && <TeamsPage onNavigate={navigate} />}
+          {route === '/learn' && <LearnPage onNavigate={navigate} />}
+          {route === '/career' && <CareerPage onNavigate={navigate} />}
+          {route === '/ventures' && <VenturesPage onNavigate={navigate} />}
+          {route === '/network' && <NetworkPage onNavigate={navigate} />}
+          {route === '/competitions' && <CompetitionsPage onNavigate={navigate} />}
+          {route === '/plans' && <PlansPage onNavigate={navigate} />}
           {route === '/admin' && (
             <AdminDashboard
               stats={stats}
@@ -458,6 +505,16 @@ function AppContent() {
         />
       )}
       </div>
+
+      {route !== '/admin' && (
+        <MobileBottomNav
+          currentRoute={route}
+          activeTabQuery={loc.tabQuery}
+          isAuthenticated={Boolean(user)}
+          onNavigate={navigate}
+        />
+      )}
+      <OfflineIndicator />
     </div>
   );
 }

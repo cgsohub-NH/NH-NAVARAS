@@ -3,9 +3,11 @@ import {
   CheckSquare,
   Plus,
   Square,
+  Target,
   Trash2,
   Trophy,
 } from 'lucide-react';
+import { DailyMissionsHub } from '../components/missions/DailyMissionsHub';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import {
@@ -42,6 +44,14 @@ export function TasksPage({ onNavigate }: TasksPageProps) {
   const { user, profile, refreshProfile } = useAuth();
   const { showToast } = useToast();
 
+  const [workspaceMode, setWorkspaceMode] = useState<'missions' | 'personal'>(() => {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      return qs.get('mode') === 'personal' ? 'personal' : 'missions';
+    } catch {
+      return 'missions';
+    }
+  });
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'all' | TaskStatus>('all');
@@ -88,22 +98,63 @@ export function TasksPage({ onNavigate }: TasksPageProps) {
     [tasks]
   );
 
+  const modeSwitcher = (
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-6">
+      <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#091124]/85 p-1 backdrop-blur-xl shadow-lg">
+        <button
+          onClick={() => setWorkspaceMode('missions')}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all ${
+            workspaceMode === 'missions'
+              ? 'bg-gradient-to-r from-[#FF9933] via-[#F59E0B] to-[#FFE8B6] text-[#0B1020] shadow-[0_0_18px_rgba(255,153,51,0.35)]'
+              : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          <Target className="w-3.5 h-3.5" />
+          Daily Missions &amp; Challenges
+        </button>
+        <button
+          onClick={() => setWorkspaceMode('personal')}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all ${
+            workspaceMode === 'personal'
+              ? 'bg-gradient-to-r from-[#06B6D4] to-[#10B981] text-[#06101B] shadow-[0_0_18px_rgba(6,182,212,0.35)]'
+              : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          <CheckSquare className="w-3.5 h-3.5" />
+          Personal Checklist
+        </button>
+      </div>
+    </div>
+  );
+
+  if (workspaceMode === 'missions') {
+    return (
+      <div>
+        {modeSwitcher}
+        <DailyMissionsHub onNavigate={onNavigate} />
+      </div>
+    );
+  }
+
   if (!user) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-24 text-center">
-        <CheckSquare className="w-10 h-10 mx-auto text-[#8B5CF6] mb-4" />
-        <h1 className="text-2xl font-bold text-[#080B16] dark:text-white mb-2">
-          Sign in to manage tasks
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-[#94A3B8] mb-6">
-          Track sprint milestones, checklists, due dates, and earn XP toward the campus leaderboard.
-        </p>
-        <button
-          onClick={() => onNavigate('/auth')}
-          className="rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-5 py-2.5 text-sm font-semibold"
-        >
-          Go to Sign In
-        </button>
+      <div>
+        {modeSwitcher}
+        <div className="mx-auto max-w-lg px-4 py-24 text-center">
+          <CheckSquare className="w-10 h-10 mx-auto text-[#8B5CF6] mb-4" />
+          <h1 className="text-2xl font-bold text-[#080B16] dark:text-white mb-2">
+            Sign in to manage tasks
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-[#94A3B8] mb-6">
+            Track sprint milestones, checklists, due dates, and earn XP toward the campus leaderboard.
+          </p>
+          <button
+            onClick={() => onNavigate('/auth')}
+            className="btn-primary px-6 py-2.5 text-sm"
+          >
+            Go to Sign In
+          </button>
+        </div>
       </div>
     );
   }
@@ -190,7 +241,9 @@ export function TasksPage({ onNavigate }: TasksPageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
+    <div>
+      {modeSwitcher}
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 lg:py-12 space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 rounded-2xl navaras-flag-card border border-white/70 dark:border-slate-700/60 p-6 sm:p-8 shadow-lg">
         <div>
           <p className="text-xs font-medium text-[#8B5CF6] dark:text-[#06B6D4] mb-2">
@@ -268,7 +321,7 @@ export function TasksPage({ onNavigate }: TasksPageProps) {
           <button
             type="submit"
             disabled={creating}
-            className="md:col-span-1 btn-navaras btn-navaras-primary py-2.5 text-sm"
+            className="md:col-span-1 btn-primary py-2.5 text-sm"
             aria-label="Add task"
           >
             <Plus className="w-4 h-4" />
@@ -293,7 +346,7 @@ export function TasksPage({ onNavigate }: TasksPageProps) {
       </form>
 
       {/* Filter tabs */}
-      <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#101629] border border-slate-200/70 dark:border-slate-800 w-fit">
+      <div className="flex flex-wrap items-center gap-2">
         {(
           [
             { id: 'all', label: `All (${tasks.length})` },
@@ -305,11 +358,8 @@ export function TasksPage({ onNavigate }: TasksPageProps) {
           <button
             key={tab.id}
             onClick={() => setStatusFilter(tab.id)}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
-              statusFilter === tab.id
-                ? 'bg-white dark:bg-[#161F38] text-[#080B16] dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-[#94A3B8]'
-            }`}
+            data-active={statusFilter === tab.id ? 'true' : 'false'}
+            className="btn-chip px-3.5 py-1.5 text-xs whitespace-nowrap"
           >
             {tab.label}
           </button>
@@ -399,10 +449,10 @@ export function TasksPage({ onNavigate }: TasksPageProps) {
                     </select>
                     <button
                       onClick={() => handleDelete(task.id)}
-                      className="text-slate-400 hover:text-rose-500 p-1.5"
+                      className="btn-icon h-8 w-8 text-rose-500 hover:text-rose-400"
                       aria-label="Delete task"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -432,6 +482,7 @@ export function TasksPage({ onNavigate }: TasksPageProps) {
           })}
         </div>
       )}
+      </div>
     </div>
   );
 }

@@ -20,6 +20,9 @@ import {
   type VerifiedCertificateDTO,
 } from '../../lib/platformClient';
 import { useToast } from '../../contexts/ToastContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { computeRankFromXp } from '../../lib/rankSystem';
+import { RankShowcaseGallery } from '../ranks/RankShowcaseGallery';
 
 const ICON_MAP: Record<string, typeof Award> = {
   rocket: Rocket,
@@ -32,6 +35,7 @@ const ICON_MAP: Record<string, typeof Award> = {
 };
 
 export function AchievementsPanel({ onOpenVerify }: { onOpenVerify: (code: string) => void }) {
+  const { profile } = useAuth();
   const { showToast } = useToast();
   const [catalog, setCatalog] = useState<DigitalBadgeDTO[]>([]);
   const [earned, setEarned] = useState<EarnedBadgeDTO[]>([]);
@@ -63,8 +67,15 @@ export function AchievementsPanel({ onOpenVerify }: { onOpenVerify: (code: strin
     );
   }
 
+  const currentRank = computeRankFromXp(profile?.xpTotal || 0);
+
   return (
     <div className="space-y-6">
+      {/* 3D Rank Medal Gallery */}
+      <div className="rounded-3xl border border-white/15 bg-[#080E20]/95 p-6 sm:p-8 shadow-2xl">
+        <RankShowcaseGallery currentXp={profile?.xpTotal || 0} currentTierId={currentRank.tierId} compact />
+      </div>
+
       {/* Digital Badges */}
       <div className="rounded-2xl navaras-flag-card border border-white/75 dark:border-slate-700/70 p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

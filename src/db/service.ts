@@ -91,6 +91,7 @@ export async function upsertPlatformUser(input: {
   memberId?: string;
   branch?: string;
   yearOfStudy?: string;
+  semester?: string;
   photoDataUrl?: string;
   xpTotal?: number;
 }) {
@@ -116,6 +117,7 @@ export async function upsertPlatformUser(input: {
           memberId: (input.memberId || '').slice(0, 40),
           branch: (input.branch || '').slice(0, 120),
           yearOfStudy: (input.yearOfStudy || '').slice(0, 40),
+          semester: (input.semester || '').slice(0, 40),
           photoDataUrl: (input.photoDataUrl || '').slice(0, 20000),
           roleKey: isBootstrap ? 'super_admin' : 'general_student',
           accountStatus: 'active',
@@ -141,6 +143,7 @@ export async function upsertPlatformUser(input: {
     if (input.memberId) patch.memberId = input.memberId.slice(0, 40);
     if (input.branch) patch.branch = input.branch.slice(0, 120);
     if (input.yearOfStudy) patch.yearOfStudy = input.yearOfStudy.slice(0, 40);
+    if (input.semester) patch.semester = input.semester.slice(0, 40);
     if (input.photoDataUrl) patch.photoDataUrl = input.photoDataUrl.slice(0, 20000);
     if (typeof input.xpTotal === 'number' && Number.isFinite(input.xpTotal)) {
       patch.xpTotal = Math.max(0, Math.round(input.xpTotal));

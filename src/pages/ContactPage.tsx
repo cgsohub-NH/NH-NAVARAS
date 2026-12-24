@@ -76,7 +76,7 @@ export function ContactPage({ stats }: { stats: SiteStats }) {
               </p>
               <button
                 onClick={() => setSubmitted(false)}
-                className="rounded-lg bg-[#7657FF] hover:bg-[#6241F5] text-white px-5 py-2.5 text-sm font-semibold"
+                className="btn-primary px-6 py-2.5 text-sm"
               >
                 Send Another Message
               </button>
@@ -143,7 +143,7 @@ export function ContactPage({ stats }: { stats: SiteStats }) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="btn-navaras btn-navaras-primary px-6 py-3 text-sm"
+                className="btn-primary px-6 py-3 text-sm"
               >
                 <Send className="w-4 h-4" />
                 {submitting ? 'Sending...' : 'Submit Message'}
@@ -172,12 +172,12 @@ export function ContactPage({ stats }: { stats: SiteStats }) {
                 <p className="text-sm font-medium text-[#0B1020] dark:text-white leading-snug">{stats.campusAddress}</p>
               </div>
             </div>
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3">
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-3">
               <a
                 href="https://linkedin.com"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="btn-secondary px-4 py-2 text-xs"
               >
                 <Linkedin className="w-4 h-4" /> LinkedIn
               </a>
@@ -185,7 +185,7 @@ export function ContactPage({ stats }: { stats: SiteStats }) {
                 href="https://github.com"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="btn-secondary px-4 py-2 text-xs"
               >
                 <Github className="w-4 h-4" /> GitHub
               </a>

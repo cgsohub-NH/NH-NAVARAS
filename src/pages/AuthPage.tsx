@@ -21,6 +21,12 @@ import { TricolorDivider } from '../components/TricolorDivider';
 
 import { useAppearance } from '../contexts/AppearanceContext';
 import { updateMyConsent, updateMyPlatformProfile } from '../lib/platformClient';
+import { isSupabaseConfigured } from '../lib/supabase';
+import {
+  signInWithSupabaseEmail,
+  signInWithSupabaseGoogle,
+  signUpWithSupabaseEmail,
+} from '../lib/supabaseIdeaService';
 import type { BranchItem, PageRoute } from '../types';
 
 type AuthMode = 'login' | 'signup' | 'admin' | 'forgot';
@@ -94,6 +100,11 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
     setSuccess('');
     setLoading(true);
     try {
+      if (isSupabaseConfigured) {
+        await signInWithSupabaseGoogle();
+        showToast('Redirecting to Google Sign-In...', 'info');
+        return;
+      }
       await signInWithGoogle();
       showToast('Signed in with Google.', 'success');
       onNavigate(mode === 'admin' ? '/admin' : '/dashboard');
@@ -181,6 +192,16 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
       const finalBranch = branch === 'Other Branch' ? customBranch.trim() : branch.trim();
       setLoading(true);
       try {
+        if (isSupabaseConfigured) {
+          await signUpWithSupabaseEmail(email, password, {
+            fullName: fullName.trim(),
+            branch: finalBranch,
+            year: yearOfStudy,
+          });
+          showToast('Account created! Please check your email to confirm your registration.', 'success');
+          onNavigate('/ideas');
+          return;
+        }
         await signUpWithEmail(email, password, {
           fullName: fullName.trim(),
           college: college.trim(),
@@ -229,6 +250,12 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
 
     setLoading(true);
     try {
+      if (isSupabaseConfigured) {
+        await signInWithSupabaseEmail(email, password);
+        showToast('Welcome back to NAVARAS.', 'success');
+        onNavigate('/ideas');
+        return;
+      }
       await signInWithEmail(email, password);
       showToast('Welcome back to NAVARAS.', 'success');
       onNavigate(mode === 'admin' && isAdmin ? '/admin' : '/dashboard');
@@ -286,7 +313,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
         {/* Right Form Panel */}
         <div className="lg:col-span-7 p-6 sm:p-10">
           {mode !== 'forgot' && (
-            <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#080B16] border border-slate-200 dark:border-slate-800 mb-6">
+            <div className="flex flex-wrap items-center gap-2 mb-6">
               {[
                 { id: 'login', label: 'Student Login' },
                 { id: 'signup', label: 'Register' },
@@ -301,11 +328,8 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
                     setError('');
                     setSuccess('');
                   }}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                    mode === t.id
-                      ? 'bg-white dark:bg-[#000080] text-[#080B16] dark:text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-[#080B16] dark:hover:text-white'
-                  }`}
+                  data-active={mode === t.id ? 'true' : undefined}
+                  className="btn-chip"
                 >
                   {t.label}
                 </button>
@@ -382,7 +406,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
                 type="button"
                 onClick={handleGoogle}
                 disabled={loading}
-                className="w-full inline-flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#080B16] hover:bg-slate-50 dark:hover:bg-slate-800/70 py-2.5 text-sm font-semibold text-[#080B16] dark:text-white transition-colors"
+                className="btn-secondary w-full py-2.5 text-sm"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -490,7 +514,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
                     setError('');
                     if (validateStep1()) setStep(2);
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#080B16] dark:bg-white text-white dark:text-[#080B16] hover:opacity-90 py-2.5 text-sm font-semibold transition-opacity"
+                  className="btn-primary w-full py-2.5 text-sm"
                 >
                   Continue to Academic Details
                   <ArrowRight className="w-4 h-4" />
@@ -601,7 +625,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="btn-secondary px-5 py-2.5 text-sm"
                   >
                     <ArrowLeft className="w-4 h-4" />
                     Back
@@ -612,7 +636,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
                       setError('');
                       if (validateStep2()) setStep(3);
                     }}
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-[#080B16] dark:bg-white text-white dark:text-[#080B16] hover:opacity-90 py-2.5 text-sm font-semibold transition-opacity"
+                    className="btn-primary flex-1 py-2.5 text-sm"
                   >
                     Continue to Account Setup
                     <ArrowRight className="w-4 h-4" />
@@ -686,7 +710,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="btn-secondary px-5 py-2.5 text-sm"
                   >
                     <ArrowLeft className="w-4 h-4" />
                     Back
@@ -694,7 +718,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-[#138808] hover:bg-[#0F6F06] disabled:opacity-60 text-white py-2.5 text-sm font-semibold transition-colors"
+                    className="btn-accent flex-1 py-2.5 text-sm"
                   >
                     {loading ? 'Creating Member Account...' : 'Complete Registration'}
                     <CheckCircle2 className="w-4 h-4" />
@@ -742,7 +766,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#080B16] dark:bg-[#FF9933] hover:opacity-90 disabled:opacity-60 text-white dark:text-[#080B16] py-2.5 text-sm font-semibold transition-opacity"
+                  className="btn-primary w-full py-2.5 text-sm"
                 >
                   {loading
                     ? 'Please wait...'

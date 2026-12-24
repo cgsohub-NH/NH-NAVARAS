@@ -43,7 +43,7 @@ export function VerifyCertificatePage({
     <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-14">
       <button
         onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#080B16] dark:hover:text-white mb-6"
+        className="btn-chip mb-6"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
         Back to Certificates
@@ -211,7 +211,7 @@ export function VerifyCertificatePage({
                   </div>
                   <button
                     onClick={() => downloadCertificatePdf(cert)}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#080B16] dark:bg-[#FF9933] text-white dark:text-[#080B16] px-4 py-2.5 text-xs font-semibold hover:opacity-90"
+                    className="btn-accent px-5 py-2.5 text-xs"
                   >
                     <Download className="w-3.5 h-3.5" />
                     Download PDF Copy

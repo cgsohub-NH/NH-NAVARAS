@@ -281,7 +281,7 @@ export function QuestionsPage({ onNavigate, onOpenProfile }: QuestionsPageProps)
         </div>
         <button
           onClick={handleAskOpen}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-5 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+          className="btn-primary px-5 py-2.5 text-sm whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Ask Question
@@ -322,11 +322,8 @@ export function QuestionsPage({ onNavigate, onOpenProfile }: QuestionsPageProps)
           </select>
           <button
             onClick={() => setOnlyUnresolved((v) => !v)}
-            className={`rounded-lg border px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
-              onlyUnresolved
-                ? 'border-[#8B5CF6] bg-[#8B5CF6]/10 text-[#8B5CF6] dark:text-[#C4B5FD]'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#101629] text-slate-600 dark:text-[#94A3B8]'
-            }`}
+            data-active={onlyUnresolved ? 'true' : 'false'}
+            className="btn-chip px-4 py-2 text-xs whitespace-nowrap"
           >
             Open Only
           </button>
@@ -371,11 +368,8 @@ export function QuestionsPage({ onNavigate, onOpenProfile }: QuestionsPageProps)
                   <div className="flex flex-col items-center shrink-0">
                     <button
                       onClick={() => handleUpvote(q)}
-                      className={`h-10 w-10 rounded-lg border flex items-center justify-center transition-colors ${
-                        upvoted
-                          ? 'border-[#8B5CF6] bg-[#8B5CF6]/15 text-[#8B5CF6]'
-                          : 'border-slate-200 dark:border-slate-800 text-slate-500 dark:text-[#94A3B8] hover:border-[#8B5CF6]/50'
-                      }`}
+                      data-active={upvoted ? 'true' : 'false'}
+                      className={`${upvoted ? 'btn-accent' : 'btn-icon'} h-10 w-10 flex items-center justify-center`}
                       aria-label="Upvote question"
                     >
                       <ArrowBigUp className="w-5 h-5" />
@@ -535,12 +529,12 @@ export function QuestionsPage({ onNavigate, onOpenProfile }: QuestionsPageProps)
                             placeholder={
                               user ? 'Write a clear, helpful answer (+10 XP)...' : 'Sign in to answer...'
                             }
-                            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101629] px-3.5 py-2 text-sm text-[#080B16] dark:text-white"
+                            className="flex-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101629] px-4 py-2 text-sm text-[#080B16] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF9933]"
                           />
                           <button
                             type="submit"
                             disabled={answering || !answerDraft.trim()}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] disabled:opacity-50 text-white px-4 py-2 text-xs font-semibold whitespace-nowrap"
+                            className="btn-accent px-4 py-2 text-xs whitespace-nowrap"
                           >
                             <Send className="w-3.5 h-3.5" />
                             Post
@@ -570,10 +564,10 @@ export function QuestionsPage({ onNavigate, onOpenProfile }: QuestionsPageProps)
               <h2 className="text-xl font-bold text-[#080B16] dark:text-white">Ask Seniors</h2>
               <button
                 onClick={() => setAskOpen(false)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                className="btn-icon h-9 w-9"
                 aria-label="Close modal"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleAskSubmit} className="space-y-4">
@@ -622,18 +616,18 @@ export function QuestionsPage({ onNavigate, onOpenProfile }: QuestionsPageProps)
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#080B16] px-3.5 py-2.5 text-sm text-[#080B16] dark:text-white"
                 />
               </div>
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex flex-wrap justify-end gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setAskOpen(false)}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300"
+                  className="btn-secondary px-5 py-2 text-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={posting}
-                  className="rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] disabled:opacity-50 text-white px-5 py-2 text-sm font-semibold"
+                  className="btn-primary px-6 py-2 text-sm"
                 >
                   {posting ? 'Posting...' : 'Post Question'}
                 </button>

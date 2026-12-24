@@ -70,7 +70,7 @@ export function SkillsPage({ onNavigate }: SkillsPageProps) {
         </p>
         <button
           onClick={() => onNavigate('/auth')}
-          className="rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-5 py-2.5 text-sm font-semibold"
+          className="btn-primary px-6 py-2.5 text-sm"
         >
           Go to Sign In
         </button>
@@ -228,7 +228,7 @@ export function SkillsPage({ onNavigate }: SkillsPageProps) {
           <button
             type="submit"
             disabled={saving}
-            className="md:col-span-1 btn-navaras btn-navaras-green py-2.5 text-sm"
+            className="md:col-span-1 btn-accent py-2.5 text-sm"
             aria-label="Add skill"
           >
             <Plus className="w-4 h-4" />
@@ -244,7 +244,7 @@ export function SkillsPage({ onNavigate }: SkillsPageProps) {
       </form>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#101629] border border-slate-200/70 dark:border-slate-800 w-fit">
+      <div className="flex flex-wrap items-center gap-2">
         {(
           [
             { id: 'all', label: `All (${skills.length})` },
@@ -255,11 +255,8 @@ export function SkillsPage({ onNavigate }: SkillsPageProps) {
           <button
             key={tab.id}
             onClick={() => setFilter(tab.id)}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
-              filter === tab.id
-                ? 'bg-white dark:bg-[#161F38] text-[#080B16] dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-[#94A3B8]'
-            }`}
+            data-active={filter === tab.id ? 'true' : 'false'}
+            className="btn-chip px-3.5 py-1.5 text-xs whitespace-nowrap"
           >
             {tab.label}
           </button>
@@ -314,10 +311,10 @@ export function SkillsPage({ onNavigate }: SkillsPageProps) {
                   </button>
                   <button
                     onClick={() => handleDelete(skill.id)}
-                    className="text-slate-400 hover:text-rose-500 p-1"
+                    className="btn-icon h-8 w-8 text-rose-500 hover:text-rose-400"
                     aria-label="Delete skill"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

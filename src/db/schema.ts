@@ -19,6 +19,7 @@ export const platformUsers = pgTable(
     memberId: text('member_id').default(''),
     branch: text('branch').default(''),
     yearOfStudy: text('year_of_study').default(''),
+    semester: text('semester').default(''),
     photoDataUrl: text('photo_data_url').default(''),
     roleKey: text('role_key').notNull().default('general_student'),
     accountStatus: text('account_status').notNull().default('active'), // 'active' | 'suspended'
@@ -41,11 +42,19 @@ export const platformUsers = pgTable(
     consentMentorContact: boolean('consent_mentor_contact').notNull().default(true),
     consentAnalytics: boolean('consent_analytics').notNull().default(true),
     consentVersion: text('consent_version').default('1.0'),
+    persona: text('persona').notNull().default('college_student'),
+    username: text('username').default(''),
+    headline: text('headline').default(''),
+    qualification: text('qualification').default(''),
+    interestsJson: text('interests_json').default('[]'),
+    experienceJson: text('experience_json').default('[]'),
+    monetizationTier: text('monetization_tier').notNull().default('free'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => ({
     roleKeyIdx: index('platform_users_role_key_idx').on(table.roleKey),
+    personaIdx: index('platform_users_persona_idx').on(table.persona),
     collegeIdIdx: index('platform_users_college_id_idx').on(table.collegeId),
     stateIdx: index('platform_users_state_idx').on(table.state),
     branchIdx: index('platform_users_branch_idx').on(table.branch),
@@ -445,5 +454,539 @@ export const verifiedCertificates = pgTable(
     statusIdx: index('verified_certificates_status_idx').on(table.status),
   })
 );
+
+// ---- Unified NAVARAS Ecosystem: Learning, Career, Ventures, Networking, Competitions & Monetization ----
+
+export const learningCourses = pgTable(
+  'learning_courses',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull().unique(),
+    title: text('title').notNull(),
+    category: text('category').notNull().default('Technology'),
+    level: text('level').notNull().default('Beginner'), // 'Beginner' | 'Intermediate' | 'Advanced'
+    format: text('format').notNull().default('course'), // 'course' | 'notes' | 'video' | 'resource'
+    instructorUid: text('instructor_uid').notNull().default('system'),
+    instructorName: text('instructor_name').notNull().default('NAVARAS Faculty'),
+    description: text('description').notNull().default(''),
+    modulesJson: text('modules_json').default('[]'),
+    resourceUrl: text('resource_url').default(''),
+    durationMinutes: integer('duration_minutes').notNull().default(60),
+    priceInr: integer('price_inr').notNull().default(0),
+    isPremium: boolean('is_premium').notNull().default(false),
+    status: text('status').notNull().default('published'), // 'draft' | 'published' | 'archived'
+    enrollmentsCount: integer('enrollments_count').notNull().default(0),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    categoryIdx: index('learning_courses_category_idx').on(table.category),
+    formatIdx: index('learning_courses_format_idx').on(table.format),
+    statusIdx: index('learning_courses_status_idx').on(table.status),
+  })
+);
+
+export const courseEnrollments = pgTable(
+  'course_enrollments',
+  {
+    id: serial('id').primaryKey(),
+    userUid: text('user_uid').notNull(),
+    courseId: integer('course_id').notNull(),
+    progressPct: integer('progress_pct').notNull().default(0),
+    completed: boolean('completed').notNull().default(false),
+    enrolledAt: timestamp('enrolled_at').defaultNow().notNull(),
+    completedAt: timestamp('completed_at'),
+  },
+  (table) => ({
+    userCourseUnique: uniqueIndex('course_enrollments_user_course_uidx').on(table.userUid, table.courseId),
+    userUidIdx: index('course_enrollments_user_uid_idx').on(table.userUid),
+  })
+);
+
+export const careerResumes = pgTable('career_resumes', {
+  id: serial('id').primaryKey(),
+  userUid: text('user_uid').notNull().unique(),
+  fullName: text('full_name').notNull().default(''),
+  headline: text('headline').default(''),
+  summary: text('summary').default(''),
+  email: text('email').default(''),
+  phone: text('phone').default(''),
+  location: text('location').default(''),
+  skillsJson: text('skills_json').default('[]'),
+  educationJson: text('education_json').default('[]'),
+  experienceJson: text('experience_json').default('[]'),
+  projectsJson: text('projects_json').default('[]'),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const careerFreelanceGigs = pgTable(
+  'career_freelance_gigs',
+  {
+    id: serial('id').primaryKey(),
+    title: text('title').notNull(),
+    companyOrClient: text('company_or_client').notNull().default('Independent'),
+    gigType: text('gig_type').notNull().default('freelance'), // 'freelance' | 'interview_guide' | 'guidance'
+    budgetLabel: text('budget_label').default(''),
+    skillsJson: text('skills_json').default('[]'),
+    description: text('description').notNull().default(''),
+    applyUrl: text('apply_url').default(''),
+    postedByUid: text('posted_by_uid').notNull().default('system'),
+    status: text('status').notNull().default('open'), // 'open' | 'closed' | 'archived'
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    gigTypeIdx: index('career_freelance_gigs_type_idx').on(table.gigType),
+    statusIdx: index('career_freelance_gigs_status_idx').on(table.status),
+  })
+);
+
+export const businessVentures = pgTable(
+  'business_ventures',
+  {
+    id: serial('id').primaryKey(),
+    title: text('title').notNull(),
+    ventureType: text('venture_type').notNull().default('business_idea'), // 'business_idea' | 'startup' | 'cofounder' | 'earning'
+    stage: text('stage').default('Idea'),
+    industry: text('industry').default('Technology'),
+    seekingRolesJson: text('seeking_roles_json').default('[]'),
+    summary: text('summary').notNull().default(''),
+    investmentLabel: text('investment_label').default(''),
+    contactUrl: text('contact_url').default(''),
+    ownerUid: text('owner_uid').notNull().default('system'),
+    ownerName: text('owner_name').notNull().default('NAVARAS Member'),
+    upvotes: integer('upvotes').notNull().default(0),
+    status: text('status').notNull().default('published'), // 'published' | 'flagged' | 'archived'
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    ventureTypeIdx: index('business_ventures_type_idx').on(table.ventureType),
+    industryIdx: index('business_ventures_industry_idx').on(table.industry),
+    statusIdx: index('business_ventures_status_idx').on(table.status),
+  })
+);
+
+export const userFollows = pgTable(
+  'user_follows',
+  {
+    id: serial('id').primaryKey(),
+    followerUid: text('follower_uid').notNull(),
+    followingUid: text('following_uid').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    followUnique: uniqueIndex('user_follows_pair_uidx').on(table.followerUid, table.followingUid),
+    followingIdx: index('user_follows_following_idx').on(table.followingUid),
+  })
+);
+
+export const communityGroups = pgTable(
+  'community_groups',
+  {
+    id: serial('id').primaryKey(),
+    name: text('name').notNull(),
+    category: text('category').notNull().default('Innovation'),
+    description: text('description').notNull().default(''),
+    creatorUid: text('creator_uid').notNull().default('system'),
+    creatorName: text('creator_name').notNull().default('NAVARAS'),
+    membersCount: integer('members_count').notNull().default(1),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    categoryIdx: index('community_groups_category_idx').on(table.category),
+  })
+);
+
+export const groupMembers = pgTable(
+  'group_members',
+  {
+    id: serial('id').primaryKey(),
+    groupId: integer('group_id').notNull(),
+    userUid: text('user_uid').notNull(),
+    joinedAt: timestamp('joined_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    groupUserUnique: uniqueIndex('group_members_group_user_uidx').on(table.groupId, table.userUid),
+  })
+);
+
+export const directMessages = pgTable(
+  'direct_messages',
+  {
+    id: serial('id').primaryKey(),
+    senderUid: text('sender_uid').notNull(),
+    senderName: text('sender_name').notNull().default('Member'),
+    recipientUid: text('recipient_uid').notNull(),
+    body: text('body').notNull(),
+    readAt: timestamp('read_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    senderIdx: index('direct_messages_sender_idx').on(table.senderUid, table.createdAt),
+    recipientIdx: index('direct_messages_recipient_idx').on(table.recipientUid, table.createdAt),
+  })
+);
+
+export const innovationCompetitions = pgTable(
+  'innovation_competitions',
+  {
+    id: serial('id').primaryKey(),
+    title: text('title').notNull(),
+    organizer: text('organizer').notNull().default('NAVARAS'),
+    category: text('category').notNull().default('Innovation Challenge'),
+    prizeLabel: text('prize_label').default(''),
+    deadlineDate: text('deadline_date').default(''),
+    description: text('description').notNull().default(''),
+    rulesText: text('rules_text').default(''),
+    isSponsored: boolean('is_sponsored').notNull().default(false),
+    status: text('status').notNull().default('open'), // 'open' | 'judging' | 'completed' | 'archived'
+    entriesCount: integer('entries_count').notNull().default(0),
+    createdByUid: text('created_by_uid').notNull().default('system'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    statusIdx: index('innovation_competitions_status_idx').on(table.status),
+  })
+);
+
+export const competitionEntries = pgTable(
+  'competition_entries',
+  {
+    id: serial('id').primaryKey(),
+    competitionId: integer('competition_id').notNull(),
+    userUid: text('user_uid').notNull(),
+    userName: text('user_name').notNull().default('Participant'),
+    title: text('title').notNull(),
+    summary: text('summary').notNull().default(''),
+    submissionUrl: text('submission_url').default(''),
+    status: text('status').notNull().default('submitted'), // 'submitted' | 'shortlisted' | 'winner'
+    submittedAt: timestamp('submitted_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    compUserUnique: uniqueIndex('competition_entries_comp_user_uidx').on(table.competitionId, table.userUid),
+  })
+);
+
+export const projectAttachments = pgTable(
+  'project_attachments',
+  {
+    id: serial('id').primaryKey(),
+    projectId: integer('project_id').notNull(),
+    ownerUid: text('owner_uid').notNull(),
+    fileName: text('file_name').notNull(),
+    mimeType: text('mime_type').notNull().default('application/octet-stream'),
+    sizeBytes: integer('size_bytes').notNull().default(0),
+    dataUrlOrHref: text('data_url_or_href').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    projectIdIdx: index('project_attachments_project_id_idx').on(table.projectId),
+  })
+);
+
+export const monetizationPlans = pgTable(
+  'monetization_plans',
+  {
+    id: serial('id').primaryKey(),
+    code: text('code').notNull().unique(),
+    name: text('name').notNull(),
+    category: text('category').notNull().default('membership'), // 'membership' | 'course' | 'listing' | 'promotion' | 'recruitment' | 'competition' | 'institution'
+    priceInr: integer('price_inr').notNull().default(0),
+    billingCycle: text('billing_cycle').notNull().default('monthly'), // 'one_time' | 'monthly' | 'annual'
+    description: text('description').default(''),
+    featuresJson: text('features_json').default('[]'),
+    paymentEnabled: boolean('payment_enabled').notNull().default(false),
+    active: boolean('active').notNull().default(true),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    categoryIdx: index('monetization_plans_category_idx').on(table.category),
+  })
+);
+
+export const contentReports = pgTable(
+  'content_reports',
+  {
+    id: serial('id').primaryKey(),
+    reporterUid: text('reporter_uid').notNull(),
+    reporterName: text('reporter_name').default('Member'),
+    entityType: text('entity_type').notNull(), // 'project' | 'venture' | 'course' | 'user' | 'group'
+    entityId: text('entity_id').notNull(),
+    reason: text('reason').notNull(),
+    status: text('status').notNull().default('open'), // 'open' | 'resolved' | 'dismissed'
+    resolutionNote: text('resolution_note').default(''),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    statusIdx: index('content_reports_status_idx').on(table.status),
+  })
+);
+
+// ---- NAVARAS Daily Tasks, Challenges, XP Ledger, Streaks & Notifications ----
+
+export const academicBranches = pgTable(
+  'academic_branches',
+  {
+    id: serial('id').primaryKey(),
+    code: text('code').notNull().unique(),
+    name: text('name').notNull(),
+    shortName: text('short_name').notNull().default(''),
+    description: text('description').notNull().default(''),
+    colorHex: text('color_hex').notNull().default('#06B6D4'),
+    aliasesJson: text('aliases_json').notNull().default('[]'),
+    isActive: boolean('is_active').notNull().default(true),
+    isSystemDefault: boolean('is_system_default').notNull().default(false),
+    createdByUid: text('created_by_uid').notNull().default('system'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    activeIdx: index('academic_branches_active_idx').on(table.isActive),
+  })
+);
+
+export const taskStudentGroups = pgTable(
+  'task_student_groups',
+  {
+    id: serial('id').primaryKey(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    branchCode: text('branch_code').notNull().default(''),
+    collegeId: integer('college_id'),
+    memberUidsJson: text('member_uids_json').notNull().default('[]'),
+    createdByUid: text('created_by_uid').notNull().default('system'),
+    createdByName: text('created_by_name').notNull().default('Admin'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    collegeIdx: index('task_student_groups_college_idx').on(table.collegeId),
+    branchIdx: index('task_student_groups_branch_idx').on(table.branchCode),
+  })
+);
+
+export const dailyTasks = pgTable(
+  'daily_tasks',
+  {
+    id: serial('id').primaryKey(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    instructions: text('instructions').notNull().default(''),
+    category: text('category').notNull().default('Innovation Challenge'),
+    difficulty: text('difficulty').notNull().default('Beginner'), // 'Beginner' | 'Intermediate' | 'Advanced' | 'Expert' | 'Weekly'
+    xpReward: integer('xp_reward').notNull().default(10),
+    starReward: integer('star_reward').notNull().default(0),
+    maxAttempts: integer('max_attempts').notNull().default(1),
+    taskType: text('task_type').notNull().default('daily'), // 'daily' | 'weekly' | 'special'
+    scheduleMode: text('schedule_mode').notNull().default('daily'), // 'once' | 'daily' | 'weekly' | 'monthly' | 'emergency'
+    weeklyDayKey: text('weekly_day_key').notNull().default(''), // 'monday'..'sunday' or ''
+    targetScope: text('target_scope').notNull().default('all'), // 'all' | 'branch' | 'college' | 'year' | 'semester' | 'student' | 'group' | 'combined'
+    targetBranchesJson: text('target_branches_json').notNull().default('[]'),
+    targetCollegeIdsJson: text('target_college_ids_json').notNull().default('[]'),
+    targetYearsJson: text('target_years_json').notNull().default('[]'),
+    targetSemestersJson: text('target_semesters_json').notNull().default('[]'),
+    targetStudentUidsJson: text('target_student_uids_json').notNull().default('[]'),
+    targetGroupIdsJson: text('target_group_ids_json').notNull().default('[]'),
+    targetSkillsJson: text('target_skills_json').notNull().default('[]'),
+    submissionTypesJson: text('submission_types_json').notNull().default('["text","link","github","image","pdf","doc","zip","video"]'),
+    allowedFileTypesJson: text('allowed_file_types_json').notNull().default('["pdf","image","doc","zip"]'),
+    maxFileSizeKb: integer('max_file_size_kb').notNull().default(2048),
+    attachmentsJson: text('attachments_json').notNull().default('[]'),
+    startDate: text('start_date').notNull().default(''),
+    startTimeIst: text('start_time_ist').notNull().default('00:00'),
+    deadlineDate: text('deadline_date').notNull().default(''),
+    deadlineTimeIst: text('deadline_time_ist').notNull().default('23:59'),
+    startAt: timestamp('start_at'),
+    deadlineAt: timestamp('deadline_at'),
+    allowLateSubmission: boolean('allow_late_submission').notNull().default(false),
+    lateGraceMinutes: integer('late_grace_minutes').notNull().default(0),
+    lifecycleStatus: text('lifecycle_status').notNull().default('published'), // 'draft' | 'scheduled' | 'published' | 'paused' | 'expired'
+    isActive: boolean('is_active').notNull().default(true),
+    isFeatured: boolean('is_featured').notNull().default(false),
+    submissionsCount: integer('submissions_count').notNull().default(0),
+    approvalsCount: integer('approvals_count').notNull().default(0),
+    lastNotifiedWindow: text('last_notified_window').notNull().default(''),
+    publishedAt: timestamp('published_at'),
+    createdByUid: text('created_by_uid').notNull().default('system'),
+    createdByName: text('created_by_name').notNull().default('NAVARAS'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    categoryIdx: index('daily_tasks_category_idx').on(table.category),
+    difficultyIdx: index('daily_tasks_difficulty_idx').on(table.difficulty),
+    taskTypeIdx: index('daily_tasks_type_idx').on(table.taskType),
+    activeIdx: index('daily_tasks_active_idx').on(table.isActive),
+    deadlineIdx: index('daily_tasks_deadline_idx').on(table.deadlineDate),
+    lifecycleIdx: index('daily_tasks_lifecycle_idx').on(table.lifecycleStatus),
+    scheduleIdx: index('daily_tasks_schedule_idx').on(table.scheduleMode),
+  })
+);
+
+export const dailyTaskSubmissions = pgTable(
+  'daily_task_submissions',
+  {
+    id: serial('id').primaryKey(),
+    submissionCode: text('submission_code').notNull().default(''),
+    taskId: integer('task_id').notNull(),
+    userUid: text('user_uid').notNull(),
+    userName: text('user_name').notNull().default('Student'),
+    userBranch: text('user_branch').notNull().default(''),
+    userYear: text('user_year').notNull().default(''),
+    userSemester: text('user_semester').notNull().default(''),
+    userCollegeId: integer('user_college_id'),
+    userCollegeName: text('user_college_name').notNull().default(''),
+    userPhotoUrl: text('user_photo_url').notNull().default(''),
+    status: text('status').notNull().default('pending'), // 'pending' | 'submitted' | 'approved' | 'rejected'
+    submissionText: text('submission_text').notNull().default(''),
+    projectLink: text('project_link').notNull().default(''),
+    githubUrl: text('github_url').notNull().default(''),
+    videoUrl: text('video_url').notNull().default(''),
+    attachmentName: text('attachment_name').notNull().default(''),
+    attachmentMimeType: text('attachment_mime_type').notNull().default(''),
+    attachmentSizeBytes: integer('attachment_size_bytes').notNull().default(0),
+    attachmentStoragePath: text('attachment_storage_path').notNull().default(''),
+    attachmentDataUrl: text('attachment_data_url').notNull().default(''),
+    isLate: boolean('is_late').notNull().default(false),
+    lateByMinutes: integer('late_by_minutes').notNull().default(0),
+    marksAwarded: integer('marks_awarded'),
+    maxMarks: integer('max_marks').notNull().default(100),
+    starsAwarded: integer('stars_awarded').notNull().default(0),
+    attemptCount: integer('attempt_count').notNull().default(0),
+    startedAt: timestamp('started_at').defaultNow().notNull(),
+    submittedAt: timestamp('submitted_at'),
+    reviewedByUid: text('reviewed_by_uid').notNull().default(''),
+    reviewedByName: text('reviewed_by_name').notNull().default(''),
+    reviewFeedback: text('review_feedback').notNull().default(''),
+    reviewedAt: timestamp('reviewed_at'),
+    xpAwarded: integer('xp_awarded').notNull().default(0),
+    xpAwardedAt: timestamp('xp_awarded_at'),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    taskUserUnique: uniqueIndex('daily_task_submissions_task_user_uidx').on(table.taskId, table.userUid),
+    taskIdx: index('daily_task_submissions_task_idx').on(table.taskId),
+    userIdx: index('daily_task_submissions_user_idx').on(table.userUid),
+    statusIdx: index('daily_task_submissions_status_idx').on(table.status),
+    collegeIdx: index('daily_task_submissions_college_idx').on(table.userCollegeId),
+    branchIdx: index('daily_task_submissions_branch_idx').on(table.userBranch),
+    lateIdx: index('daily_task_submissions_late_idx').on(table.isLate),
+  })
+);
+
+export const studentSubmissionHistory = pgTable(
+  'student_submission_history',
+  {
+    id: serial('id').primaryKey(),
+    submissionId: integer('submission_id').notNull(),
+    submissionCode: text('submission_code').notNull().default(''),
+    taskId: integer('task_id').notNull(),
+    userUid: text('user_uid').notNull(),
+    attemptNumber: integer('attempt_number').notNull().default(1),
+    submissionText: text('submission_text').notNull().default(''),
+    projectLink: text('project_link').notNull().default(''),
+    githubUrl: text('github_url').notNull().default(''),
+    videoUrl: text('video_url').notNull().default(''),
+    attachmentName: text('attachment_name').notNull().default(''),
+    attachmentSizeBytes: integer('attachment_size_bytes').notNull().default(0),
+    isLate: boolean('is_late').notNull().default(false),
+    lateByMinutes: integer('late_by_minutes').notNull().default(0),
+    status: text('status').notNull().default('submitted'),
+    submittedAt: timestamp('submitted_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    submissionIdx: index('student_submission_history_sub_idx').on(table.submissionId),
+    taskUserIdx: index('student_submission_history_task_user_idx').on(table.taskId, table.userUid),
+  })
+);
+
+export const studentStarLedger = pgTable(
+  'student_star_ledger',
+  {
+    id: serial('id').primaryKey(),
+    userUid: text('user_uid').notNull(),
+    sourceType: text('source_type').notNull(), // 'task_approval' | 'admin_adjustment'
+    sourceId: text('source_id').notNull(),
+    stars: integer('stars').notNull(),
+    reason: text('reason').notNull().default(''),
+    awardedByUid: text('awarded_by_uid').notNull().default('system'),
+    awardedByName: text('awarded_by_name').notNull().default('NAVARAS Server'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    uniqueStarReward: uniqueIndex('student_star_ledger_unique_reward_uidx').on(table.userUid, table.sourceType, table.sourceId),
+    userIdx: index('student_star_ledger_user_idx').on(table.userUid, table.createdAt),
+  })
+);
+
+export const studentXpLedger = pgTable(
+  'student_xp_ledger',
+  {
+    id: serial('id').primaryKey(),
+    userUid: text('user_uid').notNull(),
+    sourceType: text('source_type').notNull(), // 'task_approval' | 'streak_bonus' | 'badge_bonus' | 'admin_adjustment'
+    sourceId: text('source_id').notNull(),
+    amount: integer('amount').notNull(),
+    reason: text('reason').notNull().default(''),
+    category: text('category').notNull().default('General'),
+    collegeId: integer('college_id'),
+    collegeName: text('college_name').notNull().default(''),
+    branch: text('branch').notNull().default(''),
+    awardedByUid: text('awarded_by_uid').notNull().default('system'),
+    awardedByName: text('awarded_by_name').notNull().default('NAVARAS Server'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    uniqueReward: uniqueIndex('student_xp_ledger_unique_reward_uidx').on(table.userUid, table.sourceType, table.sourceId),
+    userIdx: index('student_xp_ledger_user_idx').on(table.userUid, table.createdAt),
+    createdIdx: index('student_xp_ledger_created_idx').on(table.createdAt),
+    collegeIdx: index('student_xp_ledger_college_idx').on(table.collegeId, table.createdAt),
+  })
+);
+
+export const studentStreaks = pgTable('student_streaks', {
+  userUid: text('user_uid').primaryKey(),
+  currentStreak: integer('current_streak').notNull().default(0),
+  longestStreak: integer('longest_streak').notNull().default(0),
+  lastActiveDate: text('last_active_date').notNull().default(''),
+  graceCredits: integer('grace_credits').notNull().default(1),
+  graceUsedDatesJson: text('grace_used_dates_json').notNull().default('[]'),
+  activeDatesJson: text('active_dates_json').notNull().default('[]'),
+  totalCompletedTasks: integer('total_completed_tasks').notNull().default(0),
+  totalSubmissions: integer('total_submissions').notNull().default(0),
+  totalApproved: integer('total_approved').notNull().default(0),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const missionNotifications = pgTable(
+  'mission_notifications',
+  {
+    id: serial('id').primaryKey(),
+    userUid: text('user_uid').notNull(),
+    notifType: text('notif_type').notNull().default('daily_mission'),
+    title: text('title').notNull(),
+    message: text('message').notNull(),
+    actionRoute: text('action_route').notNull().default('/missions'),
+    dedupeKey: text('dedupe_key').notNull().default(''),
+    isRead: boolean('is_read').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    userIdx: index('mission_notifications_user_idx').on(table.userUid, table.createdAt),
+    readIdx: index('mission_notifications_read_idx').on(table.userUid, table.isRead),
+  })
+);
+
+export const notificationPreferences = pgTable('notification_preferences', {
+  userUid: text('user_uid').primaryKey(),
+  dailyMissionAlerts: boolean('daily_mission_alerts').notNull().default(true),
+  pendingTaskReminders: boolean('pending_task_reminders').notNull().default(true),
+  deadlineApproachAlerts: boolean('deadline_approach_alerts').notNull().default(true),
+  taskExpiryAlerts: boolean('task_expiry_alerts').notNull().default(true),
+  submissionApprovalAlerts: boolean('submission_approval_alerts').notNull().default(true),
+  streakReminders: boolean('streak_reminders').notNull().default(true),
+  competitionAnnouncements: boolean('competition_announcements').notNull().default(true),
+  weeklyResults: boolean('weekly_results').notNull().default(true),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
 
 

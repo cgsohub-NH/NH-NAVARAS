@@ -9,6 +9,7 @@ export interface PlatformProfileDTO {
   memberId: string;
   branch: string;
   yearOfStudy: string;
+  semester?: string;
   photoDataUrl: string;
   roleKey: NavarasRoleKey;
   roleLabel: string;
@@ -259,6 +260,7 @@ export async function updateMyPlatformProfile(
     displayName: string;
     branch: string;
     yearOfStudy: string;
+    semester: string;
     memberId: string;
     collegeId: number | null;
     collegeName: string;

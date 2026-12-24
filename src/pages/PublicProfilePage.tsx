@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ExternalLink, Github, Globe, Linkedin, Trophy, UserX } from 'lucide-react';
-import { getAvatarGradient, getInitials, safeUrl } from '../lib/constants';
-import { RoleBadge } from '../components/RoleBadge';
+import { ArrowLeft, ExternalLink, Github, Globe, Linkedin, UserX } from 'lucide-react';
+import { safeUrl } from '../lib/constants';
 import { useAppearance } from '../contexts/AppearanceContext';
 import {
   fetchPublicProfileById,
   fetchUserApprovedProjectsByOwner,
 } from '../lib/campusModulesService';
+import { fetchVerifiedRankByUid } from '../lib/dailyMissionsClient';
+import { RankProfileCard } from '../components/ranks/RankProfileCard';
+import { RankShowcaseGallery } from '../components/ranks/RankShowcaseGallery';
+import type { VerifiedStudentRankDTO } from '../lib/rankSystem';
 import type { ProjectItem, UserProfile } from '../types';
 
 interface PublicProfilePageProps {
@@ -19,6 +22,8 @@ export function PublicProfilePage({ uid, onBack, onSelectProject }: PublicProfil
   const { getRoleForUid } = useAppearance();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [verifiedRank, setVerifiedRank] = useState<VerifiedStudentRankDTO | null>(null);
+  const [showMedals, setShowMedals] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -26,13 +31,15 @@ export function PublicProfilePage({ uid, onBack, onSelectProject }: PublicProfil
     (async () => {
       setLoading(true);
       try {
-        const [p, projs] = await Promise.all([
+        const [p, projs, vRank] = await Promise.all([
           fetchPublicProfileById(uid),
           fetchUserApprovedProjectsByOwner(uid),
+          fetchVerifiedRankByUid(uid),
         ]);
         if (active) {
           setProfile(p);
           setProjects(projs);
+          setVerifiedRank(vRank);
         }
       } finally {
         if (active) setLoading(false);
@@ -75,10 +82,10 @@ export function PublicProfilePage({ uid, onBack, onSelectProject }: PublicProfil
   const githubUrl = safeUrl(profile.github);
   const linkedinUrl = safeUrl(profile.linkedin);
   const portfolioUrl = safeUrl(profile.portfolio);
-  const xp = (profile.xpTotal || 0) + projects.length * 50;
+  const xp = Math.max(verifiedRank?.totalXp || 0, (profile.xpTotal || 0) + projects.length * 50);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
+    <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
       <button
         onClick={onBack}
         className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-[#94A3B8] hover:text-[#080B16] dark:hover:text-white"
@@ -87,95 +94,86 @@ export function PublicProfilePage({ uid, onBack, onSelectProject }: PublicProfil
         Back
       </button>
 
-      {/* Profile Header */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#101629] p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-6">
-          <div
-            className={`h-20 w-20 rounded-2xl bg-gradient-to-br ${getAvatarGradient(
-              profile.avatarColor
-            )} flex items-center justify-center text-2xl font-bold text-white shrink-0`}
-          >
-            {profile.initials || getInitials(profile.displayName)}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl sm:text-3xl font-bold text-[#080B16] dark:text-[#F8FAFC]">
-                {profile.displayName}
-              </h1>
-              <RoleBadge roleKey={getRoleForUid(profile.uid)} />
-            </div>
-            <p className="text-sm text-slate-600 dark:text-[#94A3B8] mt-1">
-              {[profile.department, profile.yearOfStudy, profile.college]
-                .filter(Boolean)
-                .join(' · ') || 'NAVARAS Community Member'}
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-medium">
-              <span className="inline-flex items-center gap-1.5 text-[#8B5CF6] dark:text-[#06B6D4] font-mono tabular-nums">
-                <Trophy className="w-3.5 h-3.5" /> {xp} XP
-              </span>
-              <span className="text-slate-500 dark:text-[#94A3B8] font-mono tabular-nums">
-                {projects.length} projects
-              </span>
-              <span className="text-slate-500 dark:text-[#94A3B8] font-mono tabular-nums">
-                {profile.answersCount || 0} answers
-              </span>
-              <span className="text-slate-500 dark:text-[#94A3B8] font-mono tabular-nums">
-                {profile.completedTasksCount || 0} tasks done
-              </span>
-            </div>
-          </div>
+      {/* Futuristic Rank Medal Profile Centerpiece */}
+      <RankProfileCard
+        displayName={profile.displayName}
+        photoDataUrl={profile.photoDataUrl || verifiedRank?.photoDataUrl}
+        initials={profile.initials}
+        avatarColor={profile.avatarColor}
+        college={profile.college || verifiedRank?.collegeName}
+        branch={profile.branch || profile.department || verifiedRank?.branch}
+        yearOfStudy={profile.yearOfStudy}
+        roleKey={getRoleForUid(profile.uid)}
+        memberId={profile.memberId}
+        totalXp={xp}
+        completedTasks={Math.max(profile.completedTasksCount || 0, verifiedRank?.completedTasks || 0)}
+        projectsCount={Math.max(projects.length, verifiedRank?.projectsCount || 0)}
+        competitionWins={verifiedRank?.competitionWins || 0}
+        currentStreak={verifiedRank?.currentStreak || 0}
+        serverVerified={Boolean(verifiedRank)}
+        onViewMedals={() => setShowMedals((s) => !s)}
+      />
+
+      {showMedals && (
+        <div className="rounded-3xl border border-white/15 bg-[#080E1E]/95 p-6 sm:p-8">
+          <RankShowcaseGallery currentXp={xp} currentTierId={verifiedRank?.tierId} compact />
         </div>
+      )}
 
-        {profile.bio && (
-          <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
-            {profile.bio}
-          </p>
-        )}
-
-        {(githubUrl || linkedinUrl || portfolioUrl) && (
-          <div className="flex flex-wrap items-center gap-4 pt-2">
-            {githubUrl && (
-              <a
-                href={githubUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#8B5CF6]"
-              >
-                <Github className="w-4 h-4" /> GitHub
-              </a>
-            )}
-            {linkedinUrl && (
-              <a
-                href={linkedinUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#06B6D4]"
-              >
-                <Linkedin className="w-4 h-4" /> LinkedIn
-              </a>
-            )}
-            {portfolioUrl && (
-              <a
-                href={portfolioUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#EC4899]"
-              >
-                <Globe className="w-4 h-4" /> Portfolio
-              </a>
-            )}
-          </div>
-        )}
-
-        {profile.skills && profile.skills.length > 0 && (
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
-            <h2 className="text-xs font-semibold text-slate-500 dark:text-[#94A3B8] mb-2">Skills</h2>
-            <p className="text-sm text-[#080B16] dark:text-slate-200">
-              {profile.skills.join(' · ')}
+      {/* Bio, Links & Skills */}
+      {(profile.bio || githubUrl || linkedinUrl || portfolioUrl || (profile.skills && profile.skills.length > 0)) && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#101629] p-6 sm:p-8 space-y-5">
+          {profile.bio && (
+            <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
+              {profile.bio}
             </p>
-          </div>
-        )}
-      </div>
+          )}
+
+          {(githubUrl || linkedinUrl || portfolioUrl) && (
+            <div className="flex flex-wrap items-center gap-4">
+              {githubUrl && (
+                <a
+                  href={githubUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#8B5CF6]"
+                >
+                  <Github className="w-4 h-4" /> GitHub
+                </a>
+              )}
+              {linkedinUrl && (
+                <a
+                  href={linkedinUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#06B6D4]"
+                >
+                  <Linkedin className="w-4 h-4" /> LinkedIn
+                </a>
+              )}
+              {portfolioUrl && (
+                <a
+                  href={portfolioUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#EC4899]"
+                >
+                  <Globe className="w-4 h-4" /> Portfolio
+                </a>
+              )}
+            </div>
+          )}
+
+          {profile.skills && profile.skills.length > 0 && (
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+              <h2 className="text-xs font-semibold text-slate-500 dark:text-[#94A3B8] mb-2">Skills</h2>
+              <p className="text-sm text-[#080B16] dark:text-slate-200">
+                {profile.skills.join(' · ')}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Published Projects */}
       <div className="space-y-4">

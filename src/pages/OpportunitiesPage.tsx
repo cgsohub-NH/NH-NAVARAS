@@ -33,6 +33,7 @@ export function OpportunitiesPage({ onNavigate }: OpportunitiesPageProps) {
   const [queryText, setQueryText] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [modeFilter, setModeFilter] = useState<string>('All');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
   // Submission form
@@ -160,11 +161,34 @@ export function OpportunitiesPage({ onNavigate }: OpportunitiesPageProps) {
         </div>
         <button
           onClick={handleOpenSubmit}
-          className="btn-navaras btn-navaras-primary px-6 py-3 text-sm"
+          className="btn-primary px-6 py-3 text-sm shrink-0"
         >
           <Plus className="w-4 h-4" />
           Share Opportunity
         </button>
+      </div>
+
+      {/* Dedicated Growth & Earning Pathways */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
+        {[
+          { label: 'Internships', sub: 'Jobs & resume', route: '/career' as PageRoute },
+          { label: 'Competitions', sub: 'Hackathons', route: '/competitions' as PageRoute },
+          { label: 'Mentorship', sub: 'Connect & guide', route: '/network' as PageRoute },
+          { label: 'Startup Ideas', sub: 'Ventures hub', route: '/ventures' as PageRoute },
+          { label: 'Skill Paths', sub: 'Skill-based opps', route: '/skills' as PageRoute },
+          { label: 'Challenges', sub: 'Daily missions', route: '/missions' as PageRoute },
+          { label: 'Earning Hub', sub: 'Verified gigs', route: '/business' as PageRoute },
+        ].map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={() => onNavigate(item.route)}
+            className="rounded-xl border border-slate-200 dark:border-cyan-500/20 bg-white/90 dark:bg-[#0B1226]/90 hover:border-[#FF9933]/70 p-3 text-left transition-all duration-200 hover:-translate-y-0.5"
+          >
+            <p className="text-xs font-bold text-[#080B16] dark:text-white truncate">{item.label}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{item.sub}</p>
+          </button>
+        ))}
       </div>
 
       {isSample && (
@@ -187,16 +211,13 @@ export function OpportunitiesPage({ onNavigate }: OpportunitiesPageProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#101629] border border-slate-200/70 dark:border-slate-800 overflow-x-auto max-w-full">
+          <div className="flex flex-wrap items-center gap-1.5 max-w-full">
             {['All', ...OPPORTUNITY_CATEGORIES].map((cat) => (
               <button
                 key={cat}
                 onClick={() => setCategoryFilter(cat)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
-                  categoryFilter === cat
-                    ? 'bg-white dark:bg-[#161F38] text-[#080B16] dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-[#94A3B8] hover:text-[#080B16] dark:hover:text-white'
-                }`}
+                data-active={categoryFilter === cat ? 'true' : 'false'}
+                className="btn-chip px-3.5 py-1.5 text-xs whitespace-nowrap"
               >
                 {cat}
               </button>
@@ -279,13 +300,30 @@ export function OpportunitiesPage({ onNavigate }: OpportunitiesPageProps) {
                   <p className="text-sm font-medium text-slate-600 dark:text-slate-300 mb-3">
                     {item.organization}
                   </p>
-                  <p className="text-sm text-slate-600 dark:text-[#94A3B8] leading-relaxed mb-5">
+                  <p className="text-sm text-slate-600 dark:text-[#94A3B8] leading-relaxed mb-4">
                     {item.description}
                   </p>
+
+                  {expandedId === item.id && (
+                    <div className="mb-4 rounded-xl border border-cyan-500/25 bg-slate-50/85 dark:bg-[#080E20]/85 p-4 text-xs space-y-2 text-slate-600 dark:text-slate-300">
+                      <p>
+                        <strong className="text-[#080B16] dark:text-white">Eligibility:</strong>{' '}
+                        Open to verified students and campus builders matching {item.category.toLowerCase()} requirements ({item.mode}).
+                      </p>
+                      <p>
+                        <strong className="text-[#080B16] dark:text-white">Deadline:</strong>{' '}
+                        <span className="font-mono tabular-nums">{item.deadline}</span>
+                      </p>
+                      <p>
+                        <strong className="text-[#080B16] dark:text-white">How to Apply:</strong>{' '}
+                        Review the organizer requirements carefully and submit your application directly via the verified link below before the deadline.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center flex-wrap gap-4 text-xs text-slate-500 dark:text-[#94A3B8]">
+                  <div className="flex items-center flex-wrap gap-3 text-xs text-slate-500 dark:text-[#94A3B8]">
                     <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
                       <Calendar className="w-3.5 h-3.5 text-[#8B5CF6]" />
                       Due {item.deadline}
@@ -296,6 +334,13 @@ export function OpportunitiesPage({ onNavigate }: OpportunitiesPageProps) {
                         {item.location}
                       </span>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(expandedId === item.id ? null : item.id)}
+                      className="font-semibold text-[#000080] dark:text-cyan-300 hover:underline"
+                    >
+                      {expandedId === item.id ? 'Hide Details' : 'Eligibility & Steps'}
+                    </button>
                   </div>
 
                   {href && (
@@ -303,7 +348,7 @@ export function OpportunitiesPage({ onNavigate }: OpportunitiesPageProps) {
                       href={href}
                       target="_blank"
                       rel="noreferrer"
-                      className="btn-navaras btn-navaras-primary px-4 py-2 text-xs"
+                      className="btn-accent px-4 py-2 text-xs"
                     >
                       Apply / Details
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -332,10 +377,10 @@ export function OpportunitiesPage({ onNavigate }: OpportunitiesPageProps) {
               </h2>
               <button
                 onClick={() => setModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                className="btn-icon h-9 w-9"
                 aria-label="Close modal"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -475,18 +520,18 @@ export function OpportunitiesPage({ onNavigate }: OpportunitiesPageProps) {
                 />
               </div>
 
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex flex-wrap justify-end gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300"
+                  className="btn-secondary px-5 py-2 text-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] disabled:opacity-50 text-white px-5 py-2 text-sm font-semibold"
+                  className="btn-primary px-6 py-2 text-sm"
                 >
                   {submitting ? 'Submitting...' : isAdmin ? 'Publish Now' : 'Submit for Review'}
                 </button>

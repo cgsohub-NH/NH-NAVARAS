@@ -140,12 +140,13 @@ export const PROJECT_CATEGORIES = [
 ];
 
 export const DEFAULT_SITE_STATS: SiteStats = {
-  totalMembers: 420,
-  innovativeProjects: 68,
-  eventsOrganized: 34,
-  studentCollaborations: 156,
-  officialEmail: 'hello@navaras.campus.edu',
-  campusAddress: 'Innovation Block B, Level 3, Campus Tech Park (Sample Address)',
+  totalMembers: 0,
+  innovativeProjects: 0,
+  eventsOrganized: 0,
+  studentCollaborations: 0,
+  officialEmail: 'cgsohub@gmail.com',
+  campusAddress: '',
+  linkedinUrl: 'https://www.linkedin.com/in/cgso-hub-a16367458',
 };
 
 // Clearly labeled sample starter catalog shown before admins publish or seed custom Firestore records

@@ -18,6 +18,7 @@ import {
   type PlatformProfileDTO,
 } from '../../lib/platformClient';
 import { useToast } from '../../contexts/ToastContext';
+import { SEMESTER_OPTIONS } from '../../lib/taskScheduling';
 
 export function ProfileConsentPanel() {
   const { showToast } = useToast();
@@ -43,6 +44,7 @@ export function ProfileConsentPanel() {
   const [city, setCity] = useState('');
   const [branch, setBranch] = useState('');
   const [yearOfStudy, setYearOfStudy] = useState('');
+  const [semester, setSemester] = useState('');
   const [rollNumber, setRollNumber] = useState('');
   const [phone, setPhone] = useState('');
   const [bio, setBio] = useState('');
@@ -77,6 +79,7 @@ export function ProfileConsentPanel() {
           setCity(p.city || '');
           setBranch(p.branch || '');
           setYearOfStudy(p.yearOfStudy || '');
+          setSemester(p.semester || '');
           setRollNumber(p.rollNumber || '');
           setPhone(p.phone || '');
           setBio(p.bio || '');
@@ -108,6 +111,7 @@ export function ProfileConsentPanel() {
         city,
         branch,
         yearOfStudy,
+        semester,
         rollNumber,
         phone,
         bio,
@@ -286,6 +290,15 @@ export function ProfileConsentPanel() {
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Academic Year</label>
             <input className={inputCls} value={yearOfStudy} onChange={(e) => setYearOfStudy(e.target.value)} placeholder="3rd Year" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Semester</label>
+            <select className={inputCls} value={semester} onChange={(e) => setSemester(e.target.value)}>
+              <option value="">Select semester</option>
+              {SEMESTER_OPTIONS.map((sem) => (
+                <option key={sem} value={sem}>{sem}</option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Roll / Enrollment No.</label>

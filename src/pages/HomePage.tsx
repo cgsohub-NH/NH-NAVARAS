@@ -15,15 +15,19 @@ import {
   Lightbulb,
   MapPin,
   Network,
-  Quote,
   Rocket,
   Target,
   Users,
 } from 'lucide-react';
 import { MediaFrame } from '../components/MediaFrame';
 import { TricolorDivider } from '../components/TricolorDivider';
-import { useAppearance } from '../contexts/AppearanceContext';
-import { MEDIA_ASSETS, getInitials } from '../lib/constants';
+import { StudentVoicesSection } from '../components/spotlight/StudentVoicesSection';
+import { MEDIA_ASSETS } from '../lib/constants';
+import {
+  fetchLiveSupabaseCounts,
+  subscribeToSupabaseLiveCounts,
+  type LiveSiteCounts,
+} from '../lib/supabaseIdeaService';
 import type { EventItem, PageRoute, ProjectItem, SiteStats, StudentStory } from '../types';
 
 interface HomePageProps {
@@ -34,6 +38,7 @@ interface HomePageProps {
   onNavigate: (route: PageRoute) => void;
   onSelectProject: (project: ProjectItem) => void;
   onSelectEvent: (event: EventItem) => void;
+  onOpenProfile?: (uid: string) => void;
 }
 
 function AnimatedCounter({ value }: { value: number }) {
@@ -270,9 +275,54 @@ export function HomePage({
   onNavigate,
   onSelectProject,
   onSelectEvent,
+  onOpenProfile,
 }: HomePageProps) {
-  const { appearance } = useAppearance();
   const [activeRoleId, setActiveRoleId] = useState(STUDENT_ROLES[0].id);
+  const [liveCounts, setLiveCounts] = useState<LiveSiteCounts | null>(null);
+  const [countsLoading, setCountsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadCounts = async (isInitial = false) => {
+      if (isInitial && active) setCountsLoading(true);
+      const next = await fetchLiveSupabaseCounts();
+      if (!active) return;
+      setLiveCounts(next);
+      setCountsLoading(false);
+    };
+
+    void loadCounts(true);
+
+    const unsubscribe = subscribeToSupabaseLiveCounts(() => {
+      void loadCounts(false);
+    });
+
+    const handleFocus = () => {
+      void loadCounts(false);
+    };
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      active = false;
+      window.removeEventListener('focus', handleFocus);
+      if (unsubscribe) unsubscribe();
+    };
+  }, []);
+
+  const displayStats = liveCounts?.isLive
+    ? {
+        totalMembers: liveCounts.totalMembers,
+        innovativeProjects: liveCounts.innovativeProjects,
+        eventsOrganized: liveCounts.eventsOrganized,
+        studentCollaborations: liveCounts.studentCollaborations,
+      }
+    : {
+        totalMembers: stats.totalMembers === 420 ? 0 : stats.totalMembers,
+        innovativeProjects: stats.innovativeProjects === 68 ? 0 : stats.innovativeProjects,
+        eventsOrganized: stats.eventsOrganized === 34 ? 0 : stats.eventsOrganized,
+        studentCollaborations: stats.studentCollaborations === 156 ? 0 : stats.studentCollaborations,
+      };
 
   const featuredProjects = projects.filter((p) => p.featured).slice(0, 3);
   const displayProjects = featuredProjects.length > 0 ? featuredProjects : projects.slice(0, 3);
@@ -294,31 +344,35 @@ export function HomePage({
             >
               <TricolorDivider className="w-24 mb-5 rounded-full h-[3px]" />
               <p className="text-xs font-semibold tracking-[0.08em] uppercase text-[#C96400] dark:text-[#FF9933] mb-4">
-                {appearance.tagline || 'One Campus. Many Minds. One Innovative India.'}
+                NAVARAS — ONE CAMPUS. MANY MINDS. ONE INNOVATIVE INDIA.
               </p>
               <h1 className="font-display text-[clamp(2.25rem,4.1vw,3.65rem)] font-extrabold leading-[1.07] tracking-[-0.03em] text-[#080B16] dark:text-[#F8FAFC] mb-6">
-                NAVARAS – Empowering Students,{' '}
+                Don’t Just Dream It.{' '}
+                <span className="bg-gradient-to-r from-[#FF9933] via-[#FFD27D] to-[#FF9933] dark:from-[#FF9933] dark:via-[#FFE2A8] dark:to-[#FF9933] bg-clip-text text-transparent">
+                  Build
+                </span>{' '}
+                Ideas That{' '}
                 <span className="bg-gradient-to-r from-[#E67300] via-[#000080] dark:via-white to-[#138808] bg-clip-text text-transparent">
-                  Inspiring Innovation.
+                  Move India.
                 </span>
               </h1>
               <p className="text-base sm:text-lg text-slate-700 dark:text-slate-300 leading-relaxed max-w-xl mb-8">
-                A modern Indian campus innovation platform open to students from every branch and year—share bold ideas, build real projects, lead teams, and track skills together.
+                Welcome to NAVARAS – Campus Innovators. Open to students from every branch and year to share bold ideas, ship real projects, earn Top 5 verified certificates, and build together.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3.5">
+              <div className="flex flex-wrap items-center gap-4">
                 <button
                   onClick={() => onNavigate('/share-idea')}
-                  className="btn-navaras btn-navaras-primary px-6 py-3.5 text-sm group"
+                  className="btn-primary px-7 py-3.5 text-sm group"
                 >
-                  Share Your Idea
+                  <span>Share Your Idea</span>
                   <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </button>
                 <button
                   onClick={() => onNavigate('/ideas')}
-                  className="btn-navaras btn-navaras-outline px-6 py-3.5 text-sm"
+                  className="btn-secondary px-7 py-3.5 text-sm"
                 >
-                  Explore Ideas
+                  <span>Explore Ideas</span>
                 </button>
               </div>
 
@@ -353,7 +407,7 @@ export function HomePage({
             </motion.div>
           </div>
 
-          {/* Full-width Editable Impact Statistics Strip */}
+          {/* Full-width Live Impact Statistics Strip (Supabase Realtime) */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -361,16 +415,26 @@ export function HomePage({
             className="mt-10 rounded-2xl navaras-flag-card border border-white/75 dark:border-slate-700/70 p-6 sm:p-8 shadow-xl grid grid-cols-2 lg:grid-cols-4 gap-8"
           >
             {[
-              { label: 'Total Members', value: stats.totalMembers, suffix: '+', color: 'text-[#E67300] dark:text-[#FF9933]' },
-              { label: 'Innovative Projects', value: stats.innovativeProjects, suffix: '+', color: 'text-[#000080] dark:text-sky-300' },
-              { label: 'Events Organized', value: stats.eventsOrganized, suffix: '+', color: 'text-[#138808] dark:text-emerald-400' },
-              { label: 'Student Collaborations', value: stats.studentCollaborations, suffix: '+', color: 'text-[#E67300] dark:text-[#FF9933]' },
+              { label: 'Total Members', value: displayStats.totalMembers, color: 'bg-[#FF9933]' },
+              { label: 'Innovative Projects', value: displayStats.innovativeProjects, color: 'bg-[#000080] dark:bg-sky-400' },
+              { label: 'Events Organized', value: displayStats.eventsOrganized, color: 'bg-[#138808] dark:bg-emerald-400' },
+              { label: 'Student Collaborations', value: displayStats.studentCollaborations, color: 'bg-[#FF9933]' },
             ].map((item) => (
               <div key={item.label} className="flex flex-col">
-                <div className="text-3xl sm:text-4xl font-bold text-[#080B16] dark:text-white tracking-tight">
-                  <AnimatedCounter value={item.value} />
-                  <span className={item.color}>{item.suffix}</span>
-                </div>
+                {countsLoading ? (
+                  <div
+                    className="h-9 sm:h-10 w-24 rounded-full bg-slate-300/60 dark:bg-white/10 animate-pulse"
+                    aria-label={`Loading ${item.label}`}
+                  />
+                ) : (
+                  <div className="flex items-baseline gap-1.5 text-3xl sm:text-4xl font-bold text-[#080B16] dark:text-white tracking-tight">
+                    <AnimatedCounter value={item.value} />
+                    <span
+                      className={`inline-block h-2 w-2 rounded-full ${item.color} shrink-0`}
+                      aria-hidden="true"
+                    />
+                  </div>
+                )}
                 <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 mt-1.5">
                   {item.label}
                 </p>
@@ -451,18 +515,15 @@ export function HomePage({
                   Choose a pathway below to explore participation, leadership roles, project contributions, teamwork, and hands-on skill growth inside NAVARAS.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-slate-200/75 dark:bg-[#080B16]/80 border border-slate-300/60 dark:border-slate-700/70">
+              <div className="flex flex-wrap items-center gap-2">
                 {STUDENT_ROLES.map((role) => {
                   const active = role.id === activeRoleId;
                   return (
                     <button
                       key={role.id}
                       onClick={() => setActiveRoleId(role.id)}
-                      className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-200 ${
-                        active
-                          ? 'bg-[#080B16] dark:bg-[#FF9933] text-white dark:text-[#080B16] shadow-md'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10'
-                      }`}
+                      data-active={active ? 'true' : undefined}
+                      className="btn-chip"
                     >
                       {role.label}
                     </button>
@@ -507,7 +568,7 @@ export function HomePage({
                 <div>
                   <button
                     onClick={() => onNavigate(activeRole.route)}
-                    className="btn-navaras btn-navaras-primary px-6 py-3 text-sm group"
+                    className="btn-primary px-6 py-3 text-sm group"
                   >
                     {activeRole.ctaLabel}
                     <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -573,7 +634,7 @@ export function HomePage({
           </div>
           <button
             onClick={() => onNavigate('/innovation')}
-            className="btn-navaras btn-navaras-navy px-5 py-2.5 text-xs group"
+            className="btn-secondary px-5 py-2.5 text-xs group"
           >
             All 10 Domains
             <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
@@ -616,14 +677,14 @@ export function HomePage({
                   <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-slate-200/70 dark:border-slate-800">
                     <button
                       onClick={() => onNavigate(feat.route)}
-                      className="btn-navaras btn-navaras-primary px-5 py-2.5 text-xs group/btn"
+                      className="btn-primary px-5 py-2.5 text-xs group/btn"
                     >
                       {feat.ctaLabel}
                       <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover/btn:translate-x-1" />
                     </button>
                     <button
                       onClick={() => onNavigate(feat.secondaryRoute)}
-                      className="btn-navaras btn-navaras-outline px-4 py-2.5 text-xs"
+                      className="btn-secondary px-4 py-2.5 text-xs"
                     >
                       {feat.secondaryLabel}
                     </button>
@@ -697,7 +758,7 @@ export function HomePage({
             </div>
             <button
               onClick={() => onNavigate('/projects')}
-              className="btn-navaras btn-navaras-outline px-5 py-2.5 text-xs group"
+              className="btn-secondary px-5 py-2.5 text-xs group"
             >
               View All Projects
               <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
@@ -752,7 +813,7 @@ export function HomePage({
           </div>
           <button
             onClick={() => onNavigate('/events')}
-            className="btn-navaras btn-navaras-outline px-5 py-2.5 text-xs group"
+            className="btn-secondary px-5 py-2.5 text-xs group"
           >
             Browse Calendar
             <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
@@ -794,7 +855,7 @@ export function HomePage({
                 </p>
                 <button
                   onClick={() => onSelectEvent(event)}
-                  className="mt-5 w-full btn-navaras btn-navaras-primary py-2.5 text-xs"
+                  className="mt-5 w-full btn-accent py-2.5 text-xs"
                 >
                   View &amp; Register
                 </button>
@@ -828,13 +889,13 @@ export function HomePage({
               <div className="flex flex-wrap gap-3.5">
                 <button
                   onClick={() => onNavigate('/auth')}
-                  className="btn-navaras btn-navaras-saffron px-6 py-3 text-sm"
+                  className="btn-primary px-6 py-3 text-sm"
                 >
                   Join Community
                 </button>
                 <button
                   onClick={() => onNavigate('/community')}
-                  className="btn-navaras border border-white/25 bg-white/8 hover:bg-white/15 text-white px-6 py-3 text-sm"
+                  className="btn-secondary px-6 py-3 text-sm"
                 >
                   Explore Directory
                 </button>
@@ -852,72 +913,11 @@ export function HomePage({
         </motion.div>
       </section>
 
-      {/* Admin-Controlled Student Voices Section */}
-      <section className="border-t border-white/25 bg-[#080B16]/82 backdrop-blur-md text-white relative overflow-hidden">
-        <TricolorDivider className="h-[2px]" />
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 lg:py-24">
-          <div className="max-w-xl mb-12">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#FF9933] mb-2">
-              Student Voices
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              Stories from Active Builders
-            </h2>
-          </div>
-
-          {studentStories.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-700 bg-[#0D1326]/75 p-10 text-center">
-              <Quote className="w-6 h-6 text-[#FF9933]/70 mx-auto mb-3" />
-              <p className="text-sm font-medium text-slate-200">
-                No published student stories yet.
-              </p>
-              <p className="text-xs text-slate-400 mt-1">
-                Verified stories curated by NAVARAS administrators will appear here once published.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {studentStories.slice(0, 6).map((s) => (
-                <figure
-                  key={s.id}
-                  className="navaras-card-interactive rounded-2xl border border-slate-800 bg-[#0D1326]/95 p-7 flex flex-col justify-between hover:border-[#FF9933]/55"
-                >
-                  <div>
-                    <Quote className="w-5 h-5 text-[#FF9933] mb-4" />
-                    <blockquote className="text-sm sm:text-base text-slate-200 leading-relaxed mb-5">
-                      “{s.story}”
-                    </blockquote>
-                    {s.achievement && (
-                      <p className="text-xs font-medium text-emerald-400 mb-5">
-                        {s.achievement}
-                      </p>
-                    )}
-                  </div>
-                  <figcaption className="flex items-center gap-3 pt-4 border-t border-slate-800">
-                    {s.avatarDataUrl ? (
-                      <img
-                        src={s.avatarDataUrl}
-                        alt={s.studentName}
-                        className="h-10 w-10 rounded-full object-cover shrink-0 border border-slate-700"
-                      />
-                    ) : (
-                      <div className="h-10 w-10 rounded-full bg-gradient-to-br from-[#FF9933] to-[#138808] flex items-center justify-center text-xs font-bold text-white shrink-0">
-                        {s.initials || getInitials(s.studentName)}
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white truncate">{s.studentName}</p>
-                      <p className="text-xs text-slate-400 truncate">
-                        {s.branch} · {s.academicYear}
-                      </p>
-                    </div>
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+      {/* Interactive Student Voices & Spotlight Experience */}
+      <StudentVoicesSection
+        studentStories={studentStories}
+        onOpenFullProfile={onOpenProfile}
+      />
     </div>
   );
 }

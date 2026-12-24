@@ -14,6 +14,8 @@ import { useToast } from '../contexts/ToastContext';
 import { IDEA_CATEGORIES } from '../lib/constants';
 import { compressImageDataUrl } from '../lib/imageUtils';
 import { createIdea, updateIdeaByOwner } from '../lib/navarasService';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { createSupabaseIdea, getSupabaseSession } from '../lib/supabaseIdeaService';
 import { TricolorDivider } from '../components/TricolorDivider';
 import type { IdeaItem, IdeaTeamType, PageRoute } from '../types';
 
@@ -43,6 +45,14 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submittedId, setSubmittedId] = useState<string | null>(null);
+  const [supabaseSignedIn, setSupabaseSignedIn] = useState(false);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    getSupabaseSession()
+      .then((session) => setSupabaseSignedIn(Boolean(session?.user)))
+      .catch(() => setSupabaseSignedIn(false));
+  }, []);
 
   useEffect(() => {
     if (editingIdea) {
@@ -82,12 +92,14 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
     e.preventDefault();
     setError('');
 
-    if (!user) {
+    const useSupabaseSubmit = isSupabaseConfigured && supabaseSignedIn && !editingIdea;
+
+    if (!user && !useSupabaseSubmit) {
       showToast('Please sign in to share an idea.', 'info');
       onNavigate('/auth');
       return;
     }
-    if (!user.emailVerified) {
+    if (!useSupabaseSubmit && user && !user.emailVerified) {
       setError('Please verify your email address from the Student Dashboard before submitting.');
       return;
     }
@@ -115,7 +127,17 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
 
     setSubmitting(true);
     try {
-      if (editingIdea) {
+      if (useSupabaseSubmit) {
+        const id = await createSupabaseIdea({
+          title,
+          problemStatement,
+          proposedSolution,
+          description,
+          category,
+        });
+        setSubmittedId(id);
+        showToast('Idea saved to Supabase and published!', 'success');
+      } else if (editingIdea) {
         await updateIdeaByOwner(editingIdea.id, {
           title,
           category,
@@ -134,7 +156,7 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
         showToast('Idea updated and re-submitted for review.', 'success');
         onClearEditing?.();
         onNavigate('/dashboard');
-      } else {
+      } else if (user) {
         const id = await createIdea(
           {
             title,
@@ -173,7 +195,7 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
     }
   };
 
-  if (!user) {
+  if (!user && !(isSupabaseConfigured && supabaseSignedIn)) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-20 text-center">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-10">
@@ -186,7 +208,7 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
           </p>
           <button
             onClick={() => onNavigate('/auth')}
-            className="inline-flex items-center justify-center rounded-lg bg-[#080B16] dark:bg-[#FF9933] text-white dark:text-[#080B16] px-6 py-2.5 text-sm font-semibold hover:opacity-90"
+            className="btn-primary px-6 py-2.5 text-sm"
           >
             Sign In / Register
           </button>
@@ -211,13 +233,13 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               onClick={() => onNavigate('/dashboard')}
-              className="rounded-lg bg-[#080B16] dark:bg-white text-white dark:text-[#080B16] px-5 py-2.5 text-sm font-semibold"
+              className="btn-primary px-6 py-2.5 text-sm"
             >
               Track in Dashboard
             </button>
             <button
               onClick={() => onNavigate('/ideas')}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 px-5 py-2.5 text-sm font-semibold text-[#080B16] dark:text-white"
+              className="btn-secondary px-6 py-2.5 text-sm"
             >
               Browse Innovation Ideas
             </button>
@@ -237,7 +259,7 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
           onClearEditing?.();
           onNavigate('/ideas');
         }}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#080B16] dark:hover:text-white mb-6"
+        className="btn-chip mb-6"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
         Back to Innovation Ideas
@@ -391,7 +413,7 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
                 <button
                   type="button"
                   onClick={() => setImageDataUrl('')}
-                  className="absolute top-2 right-2 rounded-md bg-black/70 text-white px-2 py-1 text-[11px] font-medium"
+                  className="btn-secondary absolute top-2 right-2 px-3 py-1 text-[11px]"
                 >
                   Remove
                 </button>
@@ -433,17 +455,14 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
               <Users className="w-4 h-4 text-[#138808]" />
               Submission Type
             </label>
-            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-1 bg-slate-50 dark:bg-[#080B16]">
+            <div className="inline-flex items-center gap-1.5">
               {(['individual', 'team'] as IdeaTeamType[]).map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setTeamType(t)}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-md capitalize transition-colors ${
-                    teamType === t
-                      ? 'bg-white dark:bg-[#000080] text-[#080B16] dark:text-white shadow-sm'
-                      : 'text-slate-500'
-                  }`}
+                  data-active={teamType === t ? 'true' : undefined}
+                  className="btn-chip capitalize"
                 >
                   {t}
                 </button>
@@ -470,7 +489,7 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
                     <button
                       type="button"
                       onClick={() => setTeamMembers((prev) => prev.filter((_, i) => i !== idx))}
-                      className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg"
+                      className="btn-icon !text-rose-500 shrink-0"
                       aria-label="Remove team member"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -482,7 +501,7 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
                 <button
                   type="button"
                   onClick={() => setTeamMembers((prev) => [...prev, ''])}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#000080] dark:text-[#FF9933] hover:underline"
+                  className="btn-chip"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add another team member
@@ -492,21 +511,21 @@ export function ShareIdeaPage({ editingIdea, onClearEditing, onNavigate }: Share
           )}
         </div>
 
-        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
             onClick={() => {
               onClearEditing?.();
               onNavigate('/ideas');
             }}
-            className="rounded-lg border border-slate-300 dark:border-slate-700 px-5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+            className="btn-secondary px-6 py-2.5 text-sm"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#138808] hover:bg-[#0F6F06] disabled:opacity-60 text-white px-6 py-2.5 text-sm font-semibold transition-colors"
+            className="btn-primary px-7 py-2.5 text-sm"
           >
             <Lightbulb className="w-4 h-4" />
             {submitting

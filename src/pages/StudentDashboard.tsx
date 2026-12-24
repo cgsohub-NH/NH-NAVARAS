@@ -3,7 +3,6 @@ import {
   Award,
   BadgeCheck,
   Bell,
-  Bookmark,
   Calendar,
   Check,
   Download,
@@ -14,6 +13,7 @@ import {
   Pencil,
   Plus,
   Settings,
+  Target,
   Trash2,
   Trophy,
   Upload,
@@ -60,6 +60,21 @@ import { useAppearance } from '../contexts/AppearanceContext';
 import { ProfileConsentPanel } from '../components/platform/ProfileConsentPanel';
 import { MyProjectsPanel } from '../components/platform/MyProjectsPanel';
 import { AchievementsPanel } from '../components/platform/AchievementsPanel';
+import { EcosystemDashboardWidget } from '../components/platform/EcosystemDashboardWidget';
+import { StudentProfileModal } from '../components/platform/StudentProfileModal';
+import { DailyQuoteBanner } from '../components/platform/DailyQuoteBanner';
+import { GrowthJourneyBar } from '../components/platform/GrowthJourneyBar';
+import { LiveCountdown } from '../components/missions/LiveCountdown';
+import { RankProfileCard } from '../components/ranks/RankProfileCard';
+import { RankShowcaseGallery } from '../components/ranks/RankShowcaseGallery';
+import { PWAInstallButton } from '../components/mobile/PWAInstallButton';
+import {
+  fetchMissionCatalog,
+  fetchMissionDashboard,
+  type DailyTaskDTO,
+  type MissionBadgeDTO,
+} from '../lib/dailyMissionsClient';
+import type { ComputedRankProfile } from '../lib/rankSystem';
 import type {
   BranchItem,
   CertificateItem,
@@ -75,6 +90,7 @@ import type {
 
 interface StudentDashboardProps {
   allProjects: ProjectItem[];
+  requestedTab?: string | null;
   onNavigate: (route: PageRoute) => void;
   onSubmitProject: () => void;
   onEditProject: (project: ProjectItem) => void;
@@ -99,6 +115,7 @@ type DashboardTab =
 
 export function StudentDashboard({
   allProjects,
+  requestedTab,
   onNavigate,
   onSubmitProject,
   onEditProject,
@@ -110,7 +127,17 @@ export function StudentDashboard({
   const { myRbac, getRoleForUid } = useAppearance();
   const { showToast } = useToast();
 
-  const [tab, setTab] = useState<DashboardTab>('overview');
+  const [tab, setTab] = useState<DashboardTab>(
+    requestedTab === 'notifications' ? 'notifications' : 'overview'
+  );
+
+  useEffect(() => {
+    if (requestedTab === 'notifications') {
+      setTab('notifications');
+    } else if (requestedTab === null) {
+      setTab((prev) => (prev === 'notifications' ? 'overview' : prev));
+    }
+  }, [requestedTab]);
   const [registrations, setRegistrations] = useState<RegistrationItem[]>([]);
   const [myProjects, setMyProjects] = useState<ProjectItem[]>([]);
   const [myIdeas, setMyIdeas] = useState<IdeaItem[]>([]);
@@ -121,6 +148,19 @@ export function StudentDashboard({
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [connections, setConnections] = useState<ConnectionRequest[]>([]);
   const [rankInfo, setRankInfo] = useState<{ rank: number; total: number } | null>(null);
+  const [verifiedRankProfile, setVerifiedRankProfile] = useState<(ComputedRankProfile & {
+    completedTasks: number;
+    projectsCount: number;
+    competitionWins: number;
+    currentStreak: number;
+    badgesCount: number;
+    verifiedAt: string;
+  }) | null>(null);
+  const [showRankGallery, setShowRankGallery] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [assignedTasks, setAssignedTasks] = useState<DailyTaskDTO[]>([]);
+  const [unlockedBadges, setUnlockedBadges] = useState<MissionBadgeDTO[]>([]);
+  const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const [loading, setLoading] = useState(true);
 
   // Ideas collaboration & delete state
@@ -158,7 +198,7 @@ export function StudentDashboard({
     if (!user) return;
     setLoading(true);
     try {
-      const [regs, projs, ideas, certs, xpTx, branchList, saved, notifs, conns, members] = await Promise.all([
+      const [regs, projs, ideas, certs, xpTx, branchList, saved, notifs, conns, members, missionDash, missionCat] = await Promise.all([
         fetchUserRegistrations(user.uid).catch(() => []),
         fetchUserProjects(user.uid).catch(() => []),
         fetchUserIdeas(user.uid).catch(() => []),
@@ -169,6 +209,8 @@ export function StudentDashboard({
         fetchNotifications(user.uid).catch(() => []),
         fetchMyConnections(user.uid).catch(() => []),
         fetchPublicMembers().catch(() => []),
+        fetchMissionDashboard().catch(() => null),
+        fetchMissionCatalog().catch(() => null),
       ]);
       setRegistrations(regs);
       setMyProjects(projs);
@@ -179,6 +221,13 @@ export function StudentDashboard({
       setSavedIds(saved);
       setNotifications(notifs);
       setConnections(conns);
+      setVerifiedRankProfile(missionDash?.xp.rankProfile || null);
+      setUnlockedBadges((missionDash?.badges || []).filter((b) => b.unlocked));
+      if (missionCat) {
+        const offset = new Date(missionCat.serverNowIso).getTime() - Date.now();
+        if (Number.isFinite(offset)) setServerOffsetMs(offset);
+        setAssignedTasks(missionCat.tasks || []);
+      }
 
       if (members.length > 0) {
         const sorted = [...members].sort((a, b) => (b.xpTotal || 0) - (a.xpTotal || 0));
@@ -248,7 +297,7 @@ export function StudentDashboard({
         </p>
         <button
           onClick={() => onNavigate('/auth')}
-          className="rounded-lg bg-[#000080] hover:bg-[#000060] text-white px-5 py-2.5 text-sm font-semibold"
+          className="btn-primary px-6 py-2.5 text-sm"
         >
           Go to Sign In
         </button>
@@ -259,6 +308,29 @@ export function StudentDashboard({
   const savedProjects = allProjects.filter((p) => savedIds.includes(p.id));
   const unreadCount = notifications.filter((n) => !n.read).length;
   const branchOptions = branches.length > 0 ? branches : DEFAULT_BRANCHES;
+
+  const profileChecks: { label: string; done: boolean }[] = [
+    { label: 'Profile Photo', done: Boolean(profile?.photoDataUrl) },
+    { label: 'College Name', done: Boolean(profile?.college?.trim()) },
+    { label: 'Branch / Dept', done: Boolean((profile?.branch || profile?.department)?.trim()) },
+    { label: 'Academic Year', done: Boolean(profile?.yearOfStudy?.trim()) },
+    { label: 'Bio / Intro', done: Boolean(profile?.bio?.trim()) },
+    { label: 'Skills', done: Boolean(profile?.skills && profile.skills.length > 0) },
+    { label: 'Social / Portfolio Link', done: Boolean(profile?.github || profile?.linkedin || profile?.portfolio) },
+    { label: 'Verified Account', done: Boolean(user.emailVerified) },
+  ];
+  const completionPct = Math.round(
+    (profileChecks.filter((c) => c.done).length / profileChecks.length) * 100
+  );
+  const missingFields = profileChecks.filter((c) => !c.done).map((c) => c.label);
+  const upcomingAssignedTasks = assignedTasks
+    .filter((t) => t.windowState !== 'expired' && t.mySubmission?.status !== 'approved')
+    .slice(0, 4);
+  const effectiveXp = Math.max(profile?.xpTotal || 0, verifiedRankProfile?.totalXp || 0);
+  const effectiveCompletedTasks = Math.max(
+    profile?.completedTasksCount || 0,
+    verifiedRankProfile?.completedTasks || 0
+  );
 
   const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -408,13 +480,13 @@ export function StudentDashboard({
               <p className="text-xs opacity-80">Check {user.email} for the verification link.</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               onClick={async () => {
                 await resendVerification();
                 showToast('Verification email resent.', 'info');
               }}
-              className="rounded-lg border border-amber-400 px-3 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200"
+              className="btn-secondary px-3.5 py-1.5 text-xs"
             >
               Resend Email
             </button>
@@ -423,7 +495,7 @@ export function StudentDashboard({
                 await refreshProfile();
                 showToast('Account status refreshed.', 'info');
               }}
-              className="rounded-lg bg-amber-600 text-white px-3 py-1.5 text-xs font-semibold"
+              className="btn-primary px-3.5 py-1.5 text-xs"
             >
               I’ve Verified
             </button>
@@ -435,18 +507,26 @@ export function StudentDashboard({
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F162B] overflow-hidden">
         <TricolorDivider />
         <div className="p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            {profile?.photoDataUrl ? (
-              <img
-                src={profile.photoDataUrl}
-                alt={profile.displayName}
-                className="h-16 w-16 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-              />
-            ) : (
-              <div className="h-16 w-16 rounded-2xl bg-[#000080] text-white flex items-center justify-center text-xl font-bold shrink-0">
-                {profile?.initials || 'NV'}
-              </div>
-            )}
+          <button
+            type="button"
+            onClick={() => setProfileModalOpen(true)}
+            className="group flex items-center gap-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-2xl p-1 -m-1 transition-transform duration-200 hover:scale-[1.01]"
+            aria-label="Open animated student profile card"
+          >
+            <div className="spotlight-avatar-ring-lg h-16 w-16 shrink-0 rounded-2xl p-[2px]">
+              {profile?.photoDataUrl ? (
+                <img
+                  src={profile.photoDataUrl}
+                  alt={profile.displayName}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full rounded-[14px] object-cover"
+                />
+              ) : (
+                <div className="h-full w-full rounded-[14px] bg-[#000080] text-white flex items-center justify-center text-xl font-bold">
+                  {profile?.initials || 'NV'}
+                </div>
+              )}
+            </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <p className="text-xs font-semibold text-[#FF9933]">Student Dashboard</p>
@@ -457,7 +537,7 @@ export function StudentDashboard({
                   </span>
                 )}
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#080B16] dark:text-white truncate">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#080B16] dark:text-white truncate group-hover:text-cyan-600 dark:group-hover:text-cyan-300 transition-colors">
                 Welcome back, {profile?.displayName || user.displayName || 'Innovator'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -468,33 +548,49 @@ export function StudentDashboard({
                     · ID: {profile.memberId}
                   </span>
                 )}
+                <span className="text-cyan-600 dark:text-cyan-300 font-medium">
+                  · Click to view profile card ({completionPct}%)
+                </span>
               </p>
+              <div className="mt-2 h-1.5 w-48 max-w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#FF9933] via-cyan-400 to-[#138808] transition-all duration-500"
+                  style={{ width: `${Math.max(4, completionPct)}%` }}
+                />
+              </div>
             </div>
-          </div>
+          </button>
 
           <div className="flex flex-wrap gap-2.5 shrink-0">
             <button
+              onClick={() => onNavigate('/missions')}
+              className="btn-mission-cyan px-4 py-2 text-xs"
+            >
+              <Target className="w-4 h-4" /> Daily Missions
+            </button>
+            <button
               onClick={() => onNavigate('/share-idea')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF9933] hover:bg-[#e88725] text-[#080B16] px-4 py-2 text-xs font-bold transition-colors"
+              className="btn-primary px-4 py-2 text-xs"
             >
               <Lightbulb className="w-4 h-4" /> Share Your Idea
             </button>
             <button
               onClick={() => setTab('certificates')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#138808] hover:bg-[#0f6e06] text-white px-4 py-2 text-xs font-semibold transition-colors"
+              className="btn-accent px-4 py-2 text-xs"
             >
               <Award className="w-4 h-4" /> View My Certificates
             </button>
             <button
               onClick={onSubmitProject}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#7657FF] hover:bg-[#6241F5] text-white px-4 py-2 text-xs font-semibold transition-colors"
+              className="btn-secondary px-4 py-2 text-xs"
             >
               <Plus className="w-4 h-4" /> Submit Project
             </button>
+            <PWAInstallButton variant="pill" />
             {isAdmin && (
               <button
                 onClick={() => onNavigate('/admin')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-[#080B16] dark:text-white px-4 py-2 text-xs font-semibold"
+                className="btn-secondary px-4 py-2 text-xs"
               >
                 Admin Console
               </button>
@@ -504,7 +600,7 @@ export function StudentDashboard({
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0F162B] border border-slate-200 dark:border-slate-800 w-fit max-w-full overflow-x-auto">
+      <div className="flex flex-wrap gap-1.5 max-w-full overflow-x-auto pb-1">
         {(
           [
             { id: 'overview', label: 'Overview' },
@@ -524,18 +620,15 @@ export function StudentDashboard({
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
-              tab === t.id
-                ? 'bg-white dark:bg-[#000080] text-[#080B16] dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-[#080B16] dark:hover:text-white'
-            }`}
+            data-active={tab === t.id ? 'true' : 'false'}
+            className="btn-chip px-3.5 py-1.5 text-xs whitespace-nowrap"
           >
             {t.label}
           </button>
         ))}
         <button
           onClick={() => onNavigate('/teams')}
-          className="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-[#138808]/12 text-[#138808] dark:text-emerald-300 hover:bg-[#138808]/20 whitespace-nowrap"
+          className="btn-accent px-3.5 py-1.5 text-xs whitespace-nowrap"
         >
           Teams Hub →
         </button>
@@ -544,6 +637,42 @@ export function StudentDashboard({
       {/* Overview */}
       {tab === 'overview' && (
         <div className="space-y-8">
+          {/* Dynamic Daily Motivational Quote */}
+          <DailyQuoteBanner />
+
+          {/* Futuristic 3D Rank Medal Profile Centerpiece */}
+          <RankProfileCard
+            displayName={profile?.displayName || user.displayName || 'Innovator'}
+            photoDataUrl={profile?.photoDataUrl}
+            initials={profile?.initials}
+            avatarColor={profile?.avatarColor}
+            college={profile?.college}
+            branch={profile?.branch || profile?.department}
+            yearOfStudy={profile?.yearOfStudy}
+            roleKey={myRbac?.roleKey || getRoleForUid(user.uid)}
+            memberId={profile?.memberId}
+            totalXp={Math.max(profile?.xpTotal || 0, verifiedRankProfile?.totalXp || 0)}
+            completedTasks={Math.max(profile?.completedTasksCount || 0, verifiedRankProfile?.completedTasks || 0)}
+            projectsCount={Math.max(myProjects.length, verifiedRankProfile?.projectsCount || 0)}
+            competitionWins={verifiedRankProfile?.competitionWins || 0}
+            currentStreak={verifiedRankProfile?.currentStreak || 0}
+            serverVerified={Boolean(verifiedRankProfile)}
+            rankOverride={verifiedRankProfile}
+            onViewMedals={() => setShowRankGallery((s) => !s)}
+            onPrimaryAction={() => onNavigate('/missions')}
+            primaryActionLabel="Daily Missions"
+          />
+
+          {showRankGallery && (
+            <div className="rounded-3xl border border-white/15 bg-[#080E20]/95 p-6 sm:p-8 shadow-2xl">
+              <RankShowcaseGallery
+                currentXp={Math.max(profile?.xpTotal || 0, verifiedRankProfile?.totalXp || 0)}
+                currentTierId={verifiedRankProfile?.tierId}
+                compact
+              />
+            </div>
+          )}
+
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             {[
               { label: 'Total Verified XP', value: profile?.xpTotal || 0, icon: Trophy, accent: 'text-[#FF9933]' },
@@ -563,6 +692,79 @@ export function StudentDashboard({
             })}
           </div>
 
+          {/* Core Growth Journey Strip */}
+          <GrowthJourneyBar onNavigate={onNavigate} />
+
+          {/* Live Assigned Tasks & Upcoming Deadlines */}
+          <div className="rounded-2xl border border-slate-200 dark:border-cyan-500/20 bg-white dark:bg-[#0B1226] p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[#080B16] dark:text-white flex items-center gap-2">
+                  <Target className="w-4 h-4 text-cyan-500 dark:text-cyan-300" />
+                  Assigned Tasks &amp; Upcoming Deadlines
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Branch-matched missions with live server-checked IST deadlines.
+                </p>
+              </div>
+              <button
+                onClick={() => onNavigate('/missions')}
+                className="btn-mission-cyan px-4 py-1.5 text-xs"
+              >
+                Open Missions Hub →
+              </button>
+            </div>
+            {upcomingAssignedTasks.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                You are all caught up on assigned tasks! Check the Daily Missions Hub for new challenges.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {upcomingAssignedTasks.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => onNavigate('/missions')}
+                    className="text-left rounded-xl border border-slate-200 dark:border-slate-800 hover:border-cyan-400/50 bg-slate-50/70 dark:bg-[#080B16]/75 p-4 flex flex-col justify-between gap-2.5 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#080B16] dark:text-white truncate">
+                          {t.title}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {t.category} · {t.difficulty}
+                          {t.mySubmission?.status ? ` · ${t.mySubmission.status}` : ''}
+                        </p>
+                      </div>
+                      <span className="font-mono text-[11px] font-bold text-[#FF9933] shrink-0">
+                        +{t.xpReward} XP
+                      </span>
+                    </div>
+                    <LiveCountdown
+                      task={{
+                        lifecycleStatus: t.lifecycleStatus,
+                        isActive: t.isActive,
+                        startDate: t.startDate,
+                        startTimeIst: t.startTimeIst,
+                        deadlineDate: t.deadlineDate,
+                        deadlineTimeIst: t.deadlineTimeIst,
+                        startAt: t.startAtIso,
+                        deadlineAt: t.deadlineAtIso,
+                        allowLateSubmission: t.allowLateSubmission,
+                        lateGraceMinutes: t.lateGraceMinutes,
+                      }}
+                      serverOffsetMs={serverOffsetMs}
+                      compact
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <EcosystemDashboardWidget onNavigate={onNavigate} />
+
           <div className="flex flex-wrap gap-2.5">
             {(
               [
@@ -578,7 +780,7 @@ export function StudentDashboard({
               <button
                 key={q.route}
                 onClick={() => onNavigate(q.route)}
-                className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#101629] hover:border-[#FF9933]/60 px-3.5 py-2 text-xs font-semibold text-[#080B16] dark:text-[#F8FAFC] transition-colors whitespace-nowrap"
+                className="btn-chip px-3.5 py-1.5 text-xs whitespace-nowrap"
               >
                 {q.label}
               </button>
@@ -635,16 +837,27 @@ export function StudentDashboard({
 
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F162B] p-6">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-base font-semibold text-[#080B16] dark:text-white">Recent XP Activity</h2>
-                <Bookmark className="w-4 h-4 text-[#138808]" />
+                <h2 className="text-base font-semibold text-[#080B16] dark:text-white">Recent Activity &amp; Alerts</h2>
+                <button
+                  onClick={() => setTab('notifications')}
+                  className="text-xs font-semibold text-[#000080] dark:text-[#FF9933]"
+                >
+                  All Alerts{unreadCount ? ` (${unreadCount})` : ''}
+                </button>
               </div>
-              {xpHistory.length === 0 ? (
+              {xpHistory.length === 0 && notifications.length === 0 ? (
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  No verified XP ledger entries yet. Participate in events, ideas, and projects to earn XP.
+                  No recent activity yet. Complete tasks, upload projects, and join events to earn XP.
                 </p>
               ) : (
                 <ul className="space-y-2.5 text-xs">
-                  {xpHistory.slice(0, 4).map((tx) => (
+                  {notifications.slice(0, 2).map((n) => (
+                    <li key={n.id} className="flex items-start gap-2 text-slate-600 dark:text-slate-300">
+                      <Bell className="w-3.5 h-3.5 text-cyan-500 dark:text-cyan-300 shrink-0 mt-0.5" />
+                      <span className="line-clamp-1">{n.title || n.message}</span>
+                    </li>
+                  ))}
+                  {xpHistory.slice(0, 3).map((tx) => (
                     <li key={tx.id} className="flex items-start justify-between gap-3">
                       <span className="text-slate-600 dark:text-slate-300 line-clamp-1">{tx.reason}</span>
                       <span className={`font-mono font-bold shrink-0 ${tx.amount >= 0 ? 'text-[#138808] dark:text-emerald-400' : 'text-rose-500'}`}>
@@ -669,16 +882,16 @@ export function StudentDashboard({
                 Track moderation status, respond to collaboration pitches, or revise ideas marked for update.
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => onNavigate('/ideas')}
-                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-[#080B16] dark:text-white"
+                className="btn-secondary px-4 py-2 text-xs"
               >
                 Explore Public Ideas
               </button>
               <button
                 onClick={() => onNavigate('/share-idea')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF9933] hover:bg-[#e88725] text-[#080B16] px-3.5 py-2 text-xs font-bold"
+                className="btn-primary px-4 py-2 text-xs"
               >
                 <Lightbulb className="w-3.5 h-3.5" /> Share New Idea
               </button>
@@ -698,7 +911,7 @@ export function StudentDashboard({
               </p>
               <button
                 onClick={() => onNavigate('/share-idea')}
-                className="rounded-lg bg-[#FF9933] text-[#080B16] px-4 py-2 text-xs font-bold"
+                className="btn-primary px-5 py-2 text-xs"
               >
                 Share Your First Idea
               </button>
@@ -742,30 +955,30 @@ export function StudentDashboard({
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           onClick={() => handleToggleCollabs(idea.id)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-[#080B16] dark:text-white"
+                          className="btn-secondary px-3 py-1.5 text-xs"
                         >
                           <Users className="w-3.5 h-3.5" /> Requests ({idea.collaborationsCount || 0})
                         </button>
                         {canEdit && (
                           <button
                             onClick={() => onEditIdea(idea)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#000080]/30 dark:border-[#FF9933]/40 text-[#000080] dark:text-[#FF9933] px-3 py-1.5 text-xs font-semibold"
+                            className="btn-chip px-3 py-1.5 text-xs"
                           >
                             <Pencil className="w-3.5 h-3.5" /> {idea.status === 'rejected' ? 'Revise & Resubmit' : 'Edit'}
                           </button>
                         )}
                         {canEdit && (
                           confirmDeleteIdeaId === idea.id ? (
-                            <div className="inline-flex items-center gap-1">
+                            <div className="inline-flex items-center gap-1.5">
                               <button
                                 onClick={() => handleDeleteIdea(idea.id)}
-                                className="rounded-lg bg-rose-600 text-white px-2.5 py-1.5 text-xs font-semibold"
+                                className="btn-accent px-3 py-1.5 text-xs"
                               >
                                 Confirm
                               </button>
                               <button
                                 onClick={() => setConfirmDeleteIdeaId(null)}
-                                className="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-xs"
+                                className="btn-secondary px-3 py-1.5 text-xs"
                               >
                                 Cancel
                               </button>
@@ -773,7 +986,7 @@ export function StudentDashboard({
                           ) : (
                             <button
                               onClick={() => setConfirmDeleteIdeaId(idea.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 px-2.5 py-1.5 text-xs font-semibold"
+                              className="btn-icon h-8 w-8 text-rose-500 hover:text-rose-400"
                               aria-label="Delete idea"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -809,13 +1022,13 @@ export function StudentDashboard({
                                 <div className="flex items-center gap-2 shrink-0">
                                   <button
                                     onClick={() => handleCollabDecision(idea.id, req.id, 'accepted')}
-                                    className="rounded-lg bg-[#138808] text-white px-3 py-1.5 text-xs font-semibold"
+                                    className="btn-accent px-3.5 py-1.5 text-xs"
                                   >
                                     Accept
                                   </button>
                                   <button
                                     onClick={() => handleCollabDecision(idea.id, req.id, 'declined')}
-                                    className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300"
+                                    className="btn-secondary px-3.5 py-1.5 text-xs"
                                   >
                                     Decline
                                   </button>
@@ -850,7 +1063,7 @@ export function StudentDashboard({
             </div>
             <button
               onClick={() => onNavigate('/certificates')}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-[#080B16] dark:text-white"
+              className="btn-secondary px-4 py-2 text-xs"
             >
               Verify Any Certificate ID
             </button>
@@ -865,7 +1078,7 @@ export function StudentDashboard({
               </p>
               <button
                 onClick={() => onNavigate('/leaderboard')}
-                className="rounded-lg bg-[#000080] text-white px-4 py-2 text-xs font-semibold"
+                className="btn-primary px-5 py-2 text-xs"
               >
                 Check Leaderboard Rankings
               </button>
@@ -902,14 +1115,14 @@ export function StudentDashboard({
                       <button
                         onClick={() => handleDownloadCert(cert)}
                         disabled={downloadingCertId === cert.certId}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#000080] hover:bg-[#000060] text-white px-3.5 py-2 text-xs font-semibold disabled:opacity-60"
+                        className="btn-accent px-4 py-2 text-xs"
                       >
                         <Download className="w-3.5 h-3.5" />
                         {downloadingCertId === cert.certId ? 'Generating...' : 'Download PDF'}
                       </button>
                       <button
                         onClick={() => onOpenVerify(cert.certId)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-[#080B16] dark:text-white"
+                        className="btn-secondary px-4 py-2 text-xs"
                       >
                         <ExternalLink className="w-3.5 h-3.5" /> Verify Link
                       </button>
@@ -930,7 +1143,7 @@ export function StudentDashboard({
           ) : registrations.length === 0 ? (
             <div className="p-10 text-center">
               <p className="text-sm font-semibold text-[#080B16] dark:text-white mb-1">No registered events yet</p>
-              <button onClick={() => onNavigate('/events')} className="mt-3 rounded-lg bg-[#7657FF] text-white px-4 py-2 text-xs font-semibold">
+              <button onClick={() => onNavigate('/events')} className="mt-3 btn-primary px-5 py-2 text-xs">
                 Explore Events
               </button>
             </div>
@@ -963,7 +1176,7 @@ export function StudentDashboard({
           {myProjects.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F162B] p-10 text-center">
               <p className="text-sm font-semibold text-[#080B16] dark:text-white mb-1">You haven’t submitted a project yet</p>
-              <button onClick={onSubmitProject} className="mt-3 rounded-lg bg-[#7657FF] text-white px-4 py-2 text-xs font-semibold">
+              <button onClick={onSubmitProject} className="mt-3 btn-primary px-5 py-2 text-xs">
                 Submit Your First Project
               </button>
             </div>
@@ -980,7 +1193,7 @@ export function StudentDashboard({
                   </div>
                   <button
                     onClick={() => onEditProject(p)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-[#080B16] dark:text-white shrink-0"
+                    className="btn-secondary px-3.5 py-1.5 text-xs shrink-0"
                   >
                     <Pencil className="w-3.5 h-3.5" /> Edit
                   </button>
@@ -997,7 +1210,7 @@ export function StudentDashboard({
           {savedProjects.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F162B] p-10 text-center">
               <p className="text-sm font-semibold text-[#080B16] dark:text-white mb-1">No saved projects yet</p>
-              <button onClick={() => onNavigate('/projects')} className="mt-3 rounded-lg bg-[#7657FF] text-white px-4 py-2 text-xs font-semibold">
+              <button onClick={() => onNavigate('/projects')} className="mt-3 btn-primary px-5 py-2 text-xs">
                 Explore Showcase
               </button>
             </div>
@@ -1041,10 +1254,10 @@ export function StudentDashboard({
                     </div>
                     {incomingReq && c.status === 'pending' ? (
                       <div className="flex items-center gap-2">
-                        <button onClick={() => handleConnectionAction(c.id, 'accepted')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 text-white px-3 py-1.5 text-xs font-semibold">
+                        <button onClick={() => handleConnectionAction(c.id, 'accepted')} className="btn-accent px-3.5 py-1.5 text-xs">
                           <Check className="w-3.5 h-3.5" /> Accept
                         </button>
-                        <button onClick={() => handleConnectionAction(c.id, 'declined')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        <button onClick={() => handleConnectionAction(c.id, 'declined')} className="btn-secondary px-3.5 py-1.5 text-xs">
                           <X className="w-3.5 h-3.5" /> Decline
                         </button>
                       </div>
@@ -1108,7 +1321,7 @@ export function StudentDashboard({
                 {profile?.initials || 'NV'}
               </div>
             )}
-            <label className="cursor-pointer inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-[#080B16] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60">
+            <label className="btn-secondary cursor-pointer px-4 py-2 text-xs">
               <Upload className="w-3.5 h-3.5" /> Update Profile Photo
               <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
             </label>
@@ -1236,7 +1449,7 @@ export function StudentDashboard({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-[#000080] hover:bg-[#000060] text-white px-6 py-2.5 text-sm font-semibold disabled:opacity-60"
+              className="btn-primary px-6 py-2.5 text-sm"
             >
               {saving ? 'Saving...' : 'Save Registration Details'}
             </button>
@@ -1247,6 +1460,28 @@ export function StudentDashboard({
       {tab === 'platform-profile' && <ProfileConsentPanel />}
       {tab === 'platform-projects' && <MyProjectsPanel />}
       {tab === 'achievements' && <AchievementsPanel onOpenVerify={onOpenVerify} />}
+
+      {/* Animated Student Profile Modal */}
+      <StudentProfileModal
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+        onEditProfile={() => setTab('settings')}
+        onSelectProject={onSelectProject}
+        onOpenVerify={onOpenVerify}
+        profile={profile}
+        fallbackName={user.displayName || 'Innovator'}
+        email={user.email}
+        roleKey={myRbac?.roleKey || getRoleForUid(user.uid)}
+        completionPct={completionPct}
+        missingFields={missingFields}
+        totalXp={effectiveXp}
+        completedTasks={effectiveCompletedTasks}
+        currentStreak={verifiedRankProfile?.currentStreak || 0}
+        rankProfile={verifiedRankProfile}
+        unlockedBadges={unlockedBadges}
+        projects={myProjects}
+        certificates={myCertificates}
+      />
     </div>
   );
 }

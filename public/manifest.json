@@ -1,17 +1,33 @@
 {
-  "name": "NAVARAS – Campus Innovators",
+  "id": "/",
+  "name": "NAVARAS – Student Innovation & Growth Platform",
   "short_name": "NAVARAS",
-  "description": "Where Ideas Connect, Innovation Begins. A collaborative campus innovation platform for students, builders, mentors, and creators.",
+  "description": "Empowering Indian students to learn, innovate, complete daily missions, build projects, collaborate in teams, and grow their careers.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#080B16",
-  "theme_color": "#8B5CF6",
+  "theme_color": "#080B16",
+  "categories": ["education", "productivity", "social"],
   "icons": [
     {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

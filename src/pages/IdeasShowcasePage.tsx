@@ -22,6 +22,13 @@ import {
   requestIdeaCollaboration,
   toggleIdeaLike,
 } from '../lib/navarasService';
+import { isSupabaseConfigured } from '../lib/supabase';
+import {
+  checkSupabaseIdeaVoted,
+  fetchSupabaseIdeas,
+  subscribeToSupabaseIdeas,
+  toggleSupabaseIdeaVote,
+} from '../lib/supabaseIdeaService';
 import { TricolorDivider } from '../components/TricolorDivider';
 import type { IdeaComment, IdeaItem, PageRoute } from '../types';
 
@@ -31,6 +38,7 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
 
   const [ideas, setIdeas] = useState<IdeaItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [branchFilter, setBranchFilter] = useState('All');
@@ -48,17 +56,34 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
 
   const loadIdeas = useCallback(async () => {
     setLoading(true);
-    const list = await fetchPublicIdeas(80);
-    setIdeas(list);
-    setLoading(false);
+    setLoadError(null);
+    try {
+      const list = isSupabaseConfigured ? await fetchSupabaseIdeas(80) : await fetchPublicIdeas(80);
+      setIdeas(list);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Unable to load ideas right now.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     loadIdeas();
+    const unsubscribe = subscribeToSupabaseIdeas(() => {
+      loadIdeas();
+    });
+    return () => {
+      unsubscribe?.();
+    };
   }, [loadIdeas]);
 
   useEffect(() => {
     if (!activeIdea) return;
+    if (isSupabaseConfigured) {
+      setComments([]);
+      checkSupabaseIdeaVoted(activeIdea.id).then(setLiked);
+      return;
+    }
     fetchIdeaComments(activeIdea.id).then(setComments);
     if (user) {
       checkIdeaLiked(activeIdea.id, user.uid).then(setLiked);
@@ -96,18 +121,23 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
 
   const handleToggleLike = async () => {
     if (!activeIdea) return;
-    if (!user) {
-      showToast('Please sign in to like ideas.', 'info');
-      onNavigate('/auth');
-      return;
-    }
-    if (!user.emailVerified) {
-      showToast('Verify your email to interact with ideas.', 'error');
-      return;
-    }
     setBusy(true);
     try {
-      const next = await toggleIdeaLike(activeIdea.id, user.uid, liked);
+      let next: boolean;
+      if (isSupabaseConfigured) {
+        next = await toggleSupabaseIdeaVote(activeIdea.id, liked);
+      } else {
+        if (!user) {
+          showToast('Please sign in to like ideas.', 'info');
+          onNavigate('/auth');
+          return;
+        }
+        if (!user.emailVerified) {
+          showToast('Verify your email to interact with ideas.', 'error');
+          return;
+        }
+        next = await toggleIdeaLike(activeIdea.id, user.uid, liked);
+      }
       setLiked(next);
       const delta = next ? 1 : -1;
       setActiveIdea((prev) => (prev ? { ...prev, likesCount: Math.max(0, prev.likesCount + delta) } : null));
@@ -117,7 +147,7 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
         )
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to update like.', 'error');
+      showToast(err instanceof Error ? err.message : 'Unable to update vote.', 'error');
     } finally {
       setBusy(false);
     }
@@ -210,7 +240,7 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
         </div>
         <button
           onClick={() => onNavigate('/share-idea')}
-          className="btn-navaras btn-navaras-primary px-6 py-3 text-sm"
+          className="btn-primary px-6 py-3 text-sm"
         >
           <Plus className="w-4 h-4" />
           Share Your Idea
@@ -258,11 +288,8 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
         <button
           type="button"
           onClick={() => setOnlyHighlighted((v) => !v)}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
-            onlyHighlighted
-              ? 'border-[#FF9933] bg-[#FF9933]/15 text-[#080B16] dark:text-[#FF9933]'
-              : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-          }`}
+          data-active={onlyHighlighted ? 'true' : undefined}
+          className="btn-chip"
         >
           <Sparkles className="w-3.5 h-3.5" />
           Featured / Top
@@ -270,6 +297,21 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
       </div>
 
       {/* Results Grid */}
+      {loadError && !loading && (
+        <div className="mb-6 rounded-2xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="text-sm text-rose-800 dark:text-rose-200">
+            <p className="font-semibold">Could not fetch ideas</p>
+            <p className="text-xs opacity-90 mt-0.5">{loadError}</p>
+          </div>
+          <button
+            onClick={loadIdeas}
+            className="btn-secondary px-4 py-2 text-xs shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[1, 2, 3].map((n) => (
@@ -289,7 +331,7 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
           </p>
           <button
             onClick={() => onNavigate('/share-idea')}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#138808] hover:bg-[#0F6F06] text-white px-5 py-2.5 text-sm font-semibold"
+            className="btn-primary px-6 py-2.5 text-sm"
           >
             <Plus className="w-4 h-4" />
             Share the First Idea
@@ -403,10 +445,10 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
                     setActiveIdea(null);
                     setCollabOpen(false);
                   }}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-[#080B16] dark:hover:text-white"
+                  className="btn-icon shrink-0"
                   aria-label="Close idea detail"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
@@ -457,14 +499,10 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
                 <button
                   onClick={handleToggleLike}
                   disabled={busy}
-                  className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-xs font-semibold transition-colors ${
-                    liked
-                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300'
-                      : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-                  }`}
+                  className={`${liked ? 'btn-accent' : 'btn-secondary'} px-5 py-2 text-xs`}
                 >
                   <Heart className={`w-4 h-4 ${liked ? 'fill-current' : ''}`} />
-                  {liked ? 'Liked' : 'Support Idea'} ({activeIdea.likesCount})
+                  {liked ? 'Upvoted' : 'Support Idea'} ({activeIdea.likesCount})
                 </button>
                 <button
                   onClick={() => {
@@ -474,7 +512,7 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
                     }
                     setCollabOpen((v) => !v);
                   }}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#138808] hover:bg-[#0F6F06] text-white px-4 py-2 text-xs font-semibold"
+                  className="btn-accent px-5 py-2 text-xs"
                 >
                   <Users className="w-4 h-4" />
                   Collaborate on This Idea
@@ -504,7 +542,7 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
                     <button
                       type="submit"
                       disabled={busy}
-                      className="rounded-lg bg-[#138808] text-white px-4 py-2 text-xs font-semibold"
+                      className="btn-primary px-5 py-2 text-xs"
                     >
                       Send Request
                     </button>
@@ -522,12 +560,12 @@ export function IdeasShowcasePage({ onNavigate }: { onNavigate: (route: PageRout
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
                     placeholder={user ? 'Share constructive feedback or suggest resources...' : 'Sign in to leave feedback'}
-                    className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#080B16] px-3.5 py-2 text-sm text-[#080B16] dark:text-white"
+                    className="flex-1 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#080B16] px-4 py-2 text-sm text-[#080B16] dark:text-white"
                   />
                   <button
                     type="submit"
                     disabled={busy || !commentText.trim()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#080B16] dark:bg-[#FF9933] text-white dark:text-[#080B16] px-4 py-2 text-xs font-semibold disabled:opacity-50"
+                    className="btn-primary px-5 py-2 text-xs"
                   >
                     <Send className="w-3.5 h-3.5" />
                     Post

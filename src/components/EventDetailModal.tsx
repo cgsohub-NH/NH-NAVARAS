@@ -91,7 +91,7 @@ export function EventDetailModal({
           <button
             onClick={onClose}
             aria-label="Close event modal"
-            className="absolute top-4 right-4 h-9 w-9 inline-flex items-center justify-center rounded-lg bg-[#0B1020]/70 text-white hover:bg-[#0B1020]"
+            className="btn-icon absolute top-4 right-4 h-9 w-9 bg-[#0B1020]/70 text-white"
           >
             <X className="w-4 h-4" />
           </button>
@@ -172,11 +172,7 @@ export function EventDetailModal({
               <button
                 onClick={handleToggleRegister}
                 disabled={busy || (!isRegistered && spotsLeft <= 0)}
-                className={`rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 ${
-                  isRegistered
-                    ? 'border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    : 'bg-[#7657FF] hover:bg-[#6241F5] text-white'
-                }`}
+                className={`${isRegistered ? 'btn-secondary' : 'btn-accent'} px-5 py-2.5 text-sm whitespace-nowrap shrink-0`}
               >
                 {busy ? 'Processing...' : isRegistered ? 'Cancel Registration' : spotsLeft <= 0 ? 'Event Full' : 'Register Now'}
               </button>

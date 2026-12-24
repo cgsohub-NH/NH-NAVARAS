@@ -2,6 +2,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -771,11 +772,44 @@ export async function fetchLeaderboardSnapshotsAdmin(max = 30): Promise<Leaderbo
 }
 
 // ---- Admin-Controlled Student Voices / Stories ----
+function sanitizeHttpUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const candidate =
+    trimmed.startsWith('https://') || trimmed.startsWith('http://')
+      ? trimmed
+      : trimmed.includes('://')
+      ? ''
+      : `https://${trimmed}`;
+  if (!candidate) return undefined;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return undefined;
+    return parsed.toString().slice(0, 240);
+  } catch {
+    return undefined;
+  }
+}
+
+function sanitizeStringList(items: string[] | undefined, maxCount: number, maxLen: number): string[] {
+  if (!Array.isArray(items)) return [];
+  const out: string[] = [];
+  for (const item of items) {
+    const clean = String(item || '').trim().slice(0, maxLen);
+    if (clean) out.push(clean);
+    if (out.length >= maxCount) break;
+  }
+  return out;
+}
+
 export async function fetchPublishedStudentStories(): Promise<StudentStory[]> {
   try {
-    const q = query(collection(db, 'student_stories'), where('published', '==', true), limit(24));
+    const q = query(collection(db, 'student_stories'), where('published', '==', true), limit(48));
     const snap = await getDocs(q);
-    const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudentStory, 'id'>) }));
+    const items = snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<StudentStory, 'id'>) }))
+      .filter((s) => s.verified !== false);
     return items.sort((a, b) => a.displayOrder - b.displayOrder);
   } catch {
     return [];
@@ -793,63 +827,160 @@ export async function fetchAllStudentStoriesAdmin(): Promise<StudentStory[]> {
   }
 }
 
+export interface SaveStudentStoryInput {
+  id?: string;
+  studentName: string;
+  branch: string;
+  academicYear: string;
+  story: string;
+  avatarDataUrl?: string;
+  achievement?: string;
+  collegeName?: string;
+  designation?: string;
+  category?: StudentStory['category'];
+  about?: string;
+  skills?: string[];
+  projects?: string[];
+  awards?: string[];
+  linkedUserUid?: string;
+  memberStatus?: string;
+  verified?: boolean;
+  githubUrl?: string;
+  linkedinUrl?: string;
+  portfolioUrl?: string;
+  instagramUrl?: string;
+  published: boolean;
+  featured: boolean;
+  displayOrder: number;
+}
+
 export async function saveStudentStory(
-  story: {
-    id?: string;
-    studentName: string;
-    branch: string;
-    academicYear: string;
-    story: string;
-    avatarDataUrl?: string;
-    achievement?: string;
-    published: boolean;
-    featured: boolean;
-    displayOrder: number;
-  },
+  story: SaveStudentStoryInput,
   actorUid: string,
   actorName: string
 ): Promise<void> {
+  const studentName = story.studentName.trim().slice(0, 100);
+  const branch = story.branch.trim().slice(0, 120);
+  const academicYear = story.academicYear.trim().slice(0, 40);
+  const storyText = story.story.trim().slice(0, 1200);
+  const achievement = story.achievement?.trim().slice(0, 200) || '';
+  const avatarDataUrl = story.avatarDataUrl?.trim() || '';
+  const collegeName = story.collegeName?.trim().slice(0, 140) || '';
+  const designation = story.designation?.trim().slice(0, 120) || '';
+  const allowedCategories = ['featured', 'stories', 'innovators', 'builders', 'achievements'] as const;
+  const category = allowedCategories.includes(story.category as (typeof allowedCategories)[number])
+    ? story.category
+    : undefined;
+  const about = story.about?.trim().slice(0, 1200) || '';
+  const skills = sanitizeStringList(story.skills, 12, 40);
+  const projects = sanitizeStringList(story.projects, 8, 140);
+  const awards = sanitizeStringList(story.awards, 8, 140);
+  const linkedUserUidRaw = story.linkedUserUid?.trim() || '';
+  const linkedUserUid = /^[a-zA-Z0-9_-]{1,128}$/.test(linkedUserUidRaw) ? linkedUserUidRaw : '';
+  const memberStatus = story.memberStatus?.trim().slice(0, 60) || '';
+  const githubUrl = sanitizeHttpUrl(story.githubUrl);
+  const linkedinUrl = sanitizeHttpUrl(story.linkedinUrl);
+  const portfolioUrl = sanitizeHttpUrl(story.portfolioUrl);
+  const instagramUrl = sanitizeHttpUrl(story.instagramUrl);
+  const displayOrder = Math.max(0, Math.min(1000, Math.round(Number(story.displayOrder) || 0)));
+  const resolvedActorUid = auth.currentUser?.uid || actorUid;
+
+  if (studentName.length < 2) {
+    throw new Error('Student name must be at least 2 characters.');
+  }
+  if (branch.length < 2) {
+    throw new Error('Branch must be at least 2 characters.');
+  }
+  if (academicYear.length < 2) {
+    throw new Error('Academic year must be at least 2 characters.');
+  }
+  if (storyText.length < 10) {
+    throw new Error('Story quote must be at least 10 characters.');
+  }
+  if (avatarDataUrl && avatarDataUrl.length > 20000) {
+    throw new Error('Profile photo is too large. Please upload a smaller image.');
+  }
+  if (avatarDataUrl && !avatarDataUrl.startsWith('data:image/') && !sanitizeHttpUrl(avatarDataUrl)) {
+    throw new Error('Invalid profile photo format.');
+  }
+
+  const payload: Record<string, unknown> = {
+    studentName,
+    branch,
+    academicYear,
+    story: storyText,
+    initials: getInitials(studentName).slice(0, 4),
+    published: Boolean(story.published),
+    featured: Boolean(story.featured),
+    verified: story.verified !== undefined ? Boolean(story.verified) : true,
+    displayOrder,
+    updatedAt: serverTimestamp(),
+  };
+
+  const isUpdate = Boolean(story.id);
+  const optSet = (key: string, val: string | undefined) => {
+    if (val) {
+      payload[key] = val;
+    } else if (isUpdate) {
+      payload[key] = deleteField();
+    }
+  };
+  const optListSet = (key: string, val: string[]) => {
+    if (val.length > 0) {
+      payload[key] = val;
+    } else if (isUpdate) {
+      payload[key] = deleteField();
+    }
+  };
+
+  optSet('avatarDataUrl', avatarDataUrl || undefined);
+  optSet('achievement', achievement || undefined);
+  optSet('collegeName', collegeName || undefined);
+  optSet('designation', designation || undefined);
+  optSet('category', category);
+  optSet('about', about || undefined);
+  optListSet('skills', skills);
+  optListSet('projects', projects);
+  optListSet('awards', awards);
+  optSet('linkedUserUid', linkedUserUid || undefined);
+  optSet('memberStatus', memberStatus || undefined);
+  optSet('githubUrl', githubUrl);
+  optSet('linkedinUrl', linkedinUrl);
+  optSet('portfolioUrl', portfolioUrl);
+  optSet('instagramUrl', instagramUrl);
+
   try {
-    const payload = {
-      studentName: story.studentName.trim().slice(0, 100),
-      branch: story.branch.trim().slice(0, 120),
-      academicYear: story.academicYear.trim().slice(0, 40),
-      story: story.story.trim().slice(0, 800),
-      ...(story.avatarDataUrl ? { avatarDataUrl: story.avatarDataUrl.slice(0, 20000) } : {}),
-      ...(story.achievement ? { achievement: story.achievement.trim().slice(0, 160) } : {}),
-      initials: getInitials(story.studentName),
-      published: story.published,
-      featured: story.featured,
-      displayOrder: Math.max(0, Math.min(1000, Number(story.displayOrder) || 0)),
-      updatedAt: serverTimestamp(),
-    };
     if (story.id) {
       await updateDoc(doc(db, 'student_stories', story.id), payload);
       await logAuditEvent({
         action: 'UPDATE_STORY',
         entityType: 'story',
         entityId: story.id,
-        summary: `Updated Student Voice story for ${story.studentName}`,
-        actorUid,
+        summary: `Updated Student Voice spotlight for ${studentName}`,
+        actorUid: resolvedActorUid,
         actorName,
       });
     } else {
       const ref = await addDoc(collection(db, 'student_stories'), {
         ...payload,
-        createdByUid: actorUid,
+        createdByUid: resolvedActorUid,
         createdAt: serverTimestamp(),
       });
       await logAuditEvent({
         action: 'CREATE_STORY',
         entityType: 'story',
         entityId: ref.id,
-        summary: `Created Student Voice story for ${story.studentName}`,
-        actorUid,
+        summary: `Created Student Voice spotlight for ${studentName}`,
+        actorUid: resolvedActorUid,
         actorName,
       });
     }
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, 'student_stories');
+    handleFirestoreError(
+      err,
+      story.id ? OperationType.UPDATE : OperationType.CREATE,
+      story.id ? `student_stories/${story.id}` : 'student_stories'
+    );
     throw err;
   }
 }

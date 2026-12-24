@@ -2,8 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Award, CheckCircle2, Flame, MessageSquare, Trophy } from 'lucide-react';
 import { CERT_PERIODS, RANK_TITLES, getAvatarGradient, getInitials } from '../lib/constants';
 import { fetchLeaderboardUsers } from '../lib/campusModulesService';
+import { fetchRankDirectory } from '../lib/dailyMissionsClient';
+import { computeRankFromXp, type RankDirectoryEntry } from '../lib/rankSystem';
 import { TricolorDivider } from '../components/TricolorDivider';
 import { RoleBadge } from '../components/RoleBadge';
+import { RankMedalCrest } from '../components/ranks/RankMedalCrest';
+import { RankShowcaseGallery } from '../components/ranks/RankShowcaseGallery';
+import { useAuth } from '../contexts/AuthContext';
 import { useAppearance } from '../contexts/AppearanceContext';
 import type { CertificatePeriodType, PageRoute, ProjectItem, UserProfile } from '../types';
 
@@ -23,8 +28,11 @@ interface RankedMember {
 }
 
 export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }: LeaderboardPageProps) {
+  const { profile: currentProfile } = useAuth();
   const { getRoleForUid } = useAppearance();
   const [members, setMembers] = useState<UserProfile[]>([]);
+  const [rankDir, setRankDir] = useState<Record<string, RankDirectoryEntry>>({});
+  const [showMedalLadder, setShowMedalLadder] = useState(false);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState<CertificatePeriodType>('overall');
 
@@ -32,8 +40,14 @@ export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }:
     let active = true;
     (async () => {
       try {
-        const list = await fetchLeaderboardUsers();
-        if (active) setMembers(list);
+        const [list, dir] = await Promise.all([
+          fetchLeaderboardUsers(),
+          fetchRankDirectory(),
+        ]);
+        if (active) {
+          setMembers(list);
+          setRankDir(dir);
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -102,6 +116,13 @@ export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }:
               </button>
             ))}
           </div>
+          <button
+            onClick={() => setShowMedalLadder((s) => !s)}
+            className="btn-mission-cyan px-4 py-2 text-xs"
+          >
+            <Trophy className="w-4 h-4" />
+            {showMedalLadder ? 'Hide Rank Medals' : 'All 10 Rank Medals'}
+          </button>
           {onNavigate && (
             <button
               onClick={() => onNavigate('/certificates')}
@@ -113,6 +134,16 @@ export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }:
           )}
         </div>
       </div>
+
+      {showMedalLadder && (
+        <div className="rounded-3xl border border-white/15 bg-[#070D1E]/95 p-6 sm:p-8 shadow-2xl">
+          <RankShowcaseGallery
+            currentXp={currentProfile?.xpTotal || 0}
+            currentTierId={computeRankFromXp(currentProfile?.xpTotal || 0).tierId}
+            compact
+          />
+        </div>
+      )}
 
       {/* Top 5 Certificate Podium */}
       {top5.length > 0 && (
@@ -127,13 +158,15 @@ export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }:
                 : rank === 3
                 ? 'border-t-[#138808]'
                 : 'border-t-slate-400';
+            const serverEntry = rankDir[row.profile.uid];
+            const computed = computeRankFromXp(Math.max(row.xp, serverEntry?.totalXp || 0));
             return (
               <button
                 key={row.profile.uid}
                 onClick={() => onOpenProfile(row.profile.uid)}
-                className={`navaras-card-interactive text-left rounded-xl border border-white/75 dark:border-slate-700/70 border-t-4 ${accent} navaras-flag-card p-4 hover:border-[#FF9933]/75 shadow-lg`}
+                className={`navaras-card-interactive text-center rounded-2xl border border-white/75 dark:border-slate-700/70 border-t-4 ${accent} navaras-flag-card p-4 hover:border-[#FF9933]/75 shadow-lg flex flex-col items-center gap-2`}
               >
-                <div className="flex items-center justify-between mb-2">
+                <div className="w-full flex items-center justify-between">
                   <span className="font-mono text-xs font-bold text-[#000080] dark:text-[#FF9933]">
                     #{rank}
                   </span>
@@ -141,13 +174,26 @@ export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }:
                     {row.xp.toLocaleString()} XP
                   </span>
                 </div>
-                <p className="text-sm font-bold text-[#080B16] dark:text-white truncate">
-                  {row.profile.displayName}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                  {row.profile.branch || row.profile.department || 'All Branches'}
-                </p>
-                <p className="mt-2 text-[10px] font-semibold text-[#138808] dark:text-emerald-400 line-clamp-1">
+                <RankMedalCrest
+                  tierId={serverEntry?.tierId || computed.tierId}
+                  divisionLabel={serverEntry?.divisionLabel || computed.divisionLabel}
+                  stars={serverEntry?.stars || computed.stars}
+                  size="md"
+                  floating={rank <= 3}
+                  interactive
+                />
+                <div className="w-full min-w-0">
+                  <p className="text-sm font-bold text-[#080B16] dark:text-white truncate">
+                    {row.profile.displayName}
+                  </p>
+                  <p className="text-[11px] font-semibold text-[#000080] dark:text-[#06B6D4] truncate">
+                    {computed.displayTitle} · {computed.starsDisplay}
+                  </p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {row.profile.branch || row.profile.department || 'All Branches'}
+                  </p>
+                </div>
+                <p className="text-[10px] font-semibold text-[#138808] dark:text-emerald-400 line-clamp-1">
                   {RANK_TITLES[rank]}
                 </p>
               </button>
@@ -222,21 +268,32 @@ export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }:
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {ranked.map((row, idx) => (
+                {ranked.map((row, idx) => {
+                  const serverEntry = rankDir[row.profile.uid];
+                  const computed = computeRankFromXp(Math.max(row.xp, serverEntry?.totalXp || 0));
+                  return (
                   <tr
                     key={row.profile.uid}
                     onClick={() => onOpenProfile(row.profile.uid)}
                     className="cursor-pointer hover:bg-slate-50 dark:hover:bg-[#161F38]/60 transition-colors"
                   >
-                    <td className="px-5 py-4 font-mono tabular-nums font-bold text-[#080B16] dark:text-white">
+                    <td className="px-5 py-3.5 font-mono tabular-nums font-bold text-[#080B16] dark:text-white">
                       #{idx + 1}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
+                        <RankMedalCrest
+                          tierId={serverEntry?.tierId || computed.tierId}
+                          divisionLabel={serverEntry?.divisionLabel || computed.divisionLabel}
+                          stars={serverEntry?.stars || computed.stars}
+                          size="sm"
+                          interactive={false}
+                        />
                         {row.profile.photoDataUrl ? (
                           <img
                             src={row.profile.photoDataUrl}
                             alt={row.profile.displayName}
+                            referrerPolicy="no-referrer"
                             className="h-9 w-9 rounded-xl object-cover shrink-0 border border-slate-200 dark:border-slate-700"
                           />
                         ) : (
@@ -256,33 +313,33 @@ export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }:
                             <RoleBadge roleKey={getRoleForUid(row.profile.uid)} compact />
                           </div>
                           <p className="text-xs text-slate-500 dark:text-[#94A3B8] truncate">
-                            {row.profile.branch || row.profile.department || 'Campus Innovator'}
-                            {row.profile.yearOfStudy ? ` · ${row.profile.yearOfStudy}` : ''}
+                            {computed.displayTitle} · {row.profile.branch || row.profile.department || 'Campus Innovator'}
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-4 font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                    <td className="px-5 py-3.5 font-mono tabular-nums text-slate-700 dark:text-slate-300">
                       {row.projectsCount}
                     </td>
-                    <td className="px-5 py-4 font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                    <td className="px-5 py-3.5 font-mono tabular-nums text-slate-700 dark:text-slate-300">
                       {row.answers}
                     </td>
-                    <td className="px-5 py-4 font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                    <td className="px-5 py-3.5 font-mono tabular-nums text-slate-700 dark:text-slate-300">
                       {row.tasksDone}
                     </td>
-                    <td className="px-5 py-4 text-xs text-slate-500 dark:text-[#94A3B8]">
+                    <td className="px-5 py-3.5 text-xs text-slate-500 dark:text-[#94A3B8]">
                       {idx < 5
                         ? RANK_TITLES[idx + 1]
                         : row.achievements.length > 0
                         ? row.achievements.join(' · ')
                         : 'Rising Member'}
                     </td>
-                    <td className="px-5 py-4 text-right font-mono tabular-nums font-bold text-[#000080] dark:text-[#FF9933]">
+                    <td className="px-5 py-3.5 text-right font-mono tabular-nums font-bold text-[#000080] dark:text-[#FF9933]">
                       {row.xp}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -4,21 +4,15 @@ import {
   Check,
   Database,
   Download,
-  Eye,
-  EyeOff,
   History,
-  ImagePlus,
   Lightbulb,
-  Quote,
   Sparkles,
   Trash2,
-  X,
 } from 'lucide-react';
 import {
   awardVerifiedXP,
   deleteBranch,
   deleteIdea,
-  deleteStudentStory,
   fetchAllCertificatesAdmin,
   fetchAllIdeasAdmin,
   fetchAllStudentStoriesAdmin,
@@ -30,13 +24,12 @@ import {
   moderateIdeaAdmin,
   revokeCertificateAdmin,
   saveBranch,
-  saveStudentStory,
   seedDefaultBranches,
 } from '../lib/navarasService';
 import { downloadCertificatePdf } from '../lib/certificatePdf';
-import { compressImageDataUrl } from '../lib/imageUtils';
-import { CERT_PERIODS, IDEA_STATUS_META, getInitials } from '../lib/constants';
+import { CERT_PERIODS, IDEA_STATUS_META } from '../lib/constants';
 import { formatTimestamp } from '../lib/validation';
+import { AdminStudentVoicesManager } from './spotlight/AdminStudentVoicesManager';
 import type {
   AuditLog,
   BranchItem,
@@ -107,16 +100,6 @@ export function AdminNavarasTabs({
 
   // ---- Student Voices / Stories ----
   const [stories, setStories] = useState<StudentStory[]>([]);
-  const [stEditId, setStEditId] = useState<string | null>(null);
-  const [stName, setStName] = useState('');
-  const [stBranch, setStBranch] = useState('');
-  const [stYear, setStYear] = useState('3rd Year');
-  const [stAchievement, setStAchievement] = useState('');
-  const [stText, setStText] = useState('');
-  const [stAvatar, setStAvatar] = useState('');
-  const [stPublished, setStPublished] = useState(true);
-  const [stFeatured, setStFeatured] = useState(false);
-  const [stOrder, setStOrder] = useState(1);
 
   // ---- Audit Logs ----
   const [logs, setLogs] = useState<AuditLog[]>([]);
@@ -576,192 +559,18 @@ export function AdminNavarasTabs({
     );
   }
 
-  // ---- MANAGE STUDENT VOICES (ADMIN-CONTROLLED STORIES) ----
+  // ---- MANAGE STUDENT VOICES (ADMIN-CONTROLLED SPOTLIGHTS) ----
   if (section === 'stories') {
-    const resetForm = () => {
-      setStEditId(null);
-      setStName('');
-      setStBranch('');
-      setStYear('3rd Year');
-      setStAchievement('');
-      setStText('');
-      setStAvatar('');
-      setStPublished(true);
-      setStFeatured(false);
-      setStOrder(stories.length + 1);
-    };
-
-    const handleAvatar = async (file?: File) => {
-      if (!file) return;
-      try {
-        const compressed = await compressImageDataUrl(file, { maxWidth: 280, maxHeight: 280, maxChars: 19000 });
-        setStAvatar(compressed);
-      } catch (err) {
-        onNotify(err instanceof Error ? err.message : 'Unable to process image.', 'error');
-      }
-    };
-
-    const handleSave = async (e: FormEvent) => {
-      e.preventDefault();
-      try {
-        await saveStudentStory(
-          {
-            ...(stEditId ? { id: stEditId } : {}),
-            studentName: stName,
-            branch: stBranch,
-            academicYear: stYear,
-            story: stText,
-            avatarDataUrl: stAvatar || undefined,
-            achievement: stAchievement || undefined,
-            published: stPublished,
-            featured: stFeatured,
-            displayOrder: Number(stOrder) || 0,
-          },
-          adminUid,
-          adminName
-        );
-        onNotify(stEditId ? 'Student story updated.' : 'Student story added!', 'success');
-        resetForm();
-        loadSection();
-        onRefreshParent();
-      } catch {
-        onNotify('Failed to save student story.', 'error');
-      }
-    };
-
     return (
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-xl font-bold text-[#080B16] dark:text-white">Manage Student Voices</h2>
-          <p className="text-xs text-slate-500">Only published stories appear on the Home page. No fake placeholder stories are shown.</p>
-        </div>
-
-        <form onSubmit={handleSave} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-6 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input required placeholder="Student Name" value={stName} onChange={(e) => setStName(e.target.value)} className={inputCls} />
-            <input required placeholder="Branch (e.g., Robotics & Automation)" value={stBranch} onChange={(e) => setStBranch(e.target.value)} className={inputCls} />
-            <input required placeholder="Academic Year (e.g., Final Year)" value={stYear} onChange={(e) => setStYear(e.target.value)} className={inputCls} />
-            <input placeholder="Project / Achievement (optional)" value={stAchievement} onChange={(e) => setStAchievement(e.target.value)} className={`sm:col-span-2 ${inputCls}`} />
-            <input type="number" min={0} placeholder="Order" value={stOrder} onChange={(e) => setStOrder(Number(e.target.value))} className={inputCls} />
-          </div>
-          <textarea required minLength={10} maxLength={800} rows={3} placeholder="Student experience / testimonial quote..." value={stText} onChange={(e) => setStText(e.target.value)} className={inputCls} />
-
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-4 text-xs">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <ImagePlus className="w-4 h-4 text-[#FF9933]" />
-                <span>Photo</span>
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => handleAvatar(e.target.files?.[0])} />
-              </label>
-              {stAvatar && <img src={stAvatar} alt="avatar" className="w-8 h-8 rounded-full object-cover" />}
-              <label className="inline-flex items-center gap-1.5">
-                <input type="checkbox" checked={stPublished} onChange={(e) => setStPublished(e.target.checked)} /> Published
-              </label>
-              <label className="inline-flex items-center gap-1.5">
-                <input type="checkbox" checked={stFeatured} onChange={(e) => setStFeatured(e.target.checked)} /> Featured
-              </label>
-            </div>
-
-            <div className="flex gap-2">
-              {stEditId && (
-                <button type="button" onClick={resetForm} className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-              <button type="submit" className="inline-flex items-center gap-1.5 rounded-lg bg-[#138808] text-white px-5 py-2 text-xs font-semibold">
-                <Check className="w-3.5 h-3.5" />
-                {stEditId ? 'Update Story' : 'Publish Story'}
-              </button>
-            </div>
-          </div>
-        </form>
-
-        {/* Live Preview Card */}
-        {stName && stText && (
-          <div className="max-w-sm rounded-2xl border border-[#FF9933]/40 bg-[#0D1326] text-white p-6">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-[#FF9933] mb-2">Live Card Preview</p>
-            <Quote className="w-5 h-5 text-[#7657FF] mb-3" />
-            <p className="text-sm text-slate-200 leading-relaxed mb-5">“{stText}”</p>
-            <div className="flex items-center gap-3 pt-3 border-t border-white/10">
-              {stAvatar ? (
-                <img src={stAvatar} alt="" className="w-9 h-9 rounded-full object-cover" />
-              ) : (
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FF9933] to-[#138808] flex items-center justify-center text-xs font-bold">
-                  {getInitials(stName)}
-                </div>
-              )}
-              <div>
-                <p className="text-sm font-semibold">{stName}</p>
-                <p className="text-xs text-slate-400">{stBranch} · {stYear}</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {stories.map((s) => (
-            <div key={s.id} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-5 flex flex-col justify-between gap-4">
-              <div>
-                <div className="flex items-center justify-between text-[11px] mb-2">
-                  <span className={s.published ? 'text-[#138808] font-semibold' : 'text-slate-400'}>
-                    {s.published ? 'Published' : 'Draft'}
-                  </span>
-                  <span className="font-mono text-slate-400">#{s.displayOrder}</span>
-                </div>
-                <p className="text-sm text-slate-700 dark:text-slate-300 line-clamp-3">“{s.story}”</p>
-              </div>
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-[#080B16] dark:text-white truncate">{s.studentName}</p>
-                  <p className="text-[11px] text-slate-500 truncate">{s.branch} · {s.academicYear}</p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    onClick={async () => {
-                      await saveStudentStory({ ...s, published: !s.published }, adminUid, adminName);
-                      loadSection();
-                      onRefreshParent();
-                    }}
-                    className="p-1.5 rounded border border-slate-200 dark:border-slate-700"
-                    title="Toggle Publish"
-                  >
-                    {s.published ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
-                  <button
-                    onClick={() => {
-                      setStEditId(s.id);
-                      setStName(s.studentName);
-                      setStBranch(s.branch);
-                      setStYear(s.academicYear);
-                      setStAchievement(s.achievement || '');
-                      setStText(s.story);
-                      setStAvatar(s.avatarDataUrl || '');
-                      setStPublished(s.published);
-                      setStFeatured(s.featured);
-                      setStOrder(s.displayOrder);
-                    }}
-                    className="text-xs font-semibold text-[#000080] dark:text-[#FF9933] px-1.5"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={async () => {
-                      await deleteStudentStory(s.id, adminUid, adminName);
-                      onNotify('Story deleted.', 'info');
-                      loadSection();
-                      onRefreshParent();
-                    }}
-                    className="p-1 text-rose-500"
-                    aria-label="Delete story"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      <AdminStudentVoicesManager
+        stories={stories}
+        students={students}
+        adminUid={adminUid}
+        adminName={adminName}
+        onNotify={onNotify}
+        onReload={loadSection}
+        onRefreshParent={onRefreshParent}
+      />
     );
   }
 

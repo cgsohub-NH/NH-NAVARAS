@@ -34,6 +34,8 @@ import {
 } from './src/middleware/auth.ts';
 import { businessRouter } from './src/routes/businessRoutes.ts';
 import { platformRouter } from './src/routes/platformRoutes.ts';
+import { ecosystemRouter } from './src/routes/ecosystemRoutes.ts';
+import { dailyMissionsRouter } from './src/routes/dailyMissionsRoutes.ts';
 
 dotenv.config();
 
@@ -41,9 +43,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '6mb' }));
 app.use('/api', businessRouter);
 app.use('/api', platformRouter);
+app.use('/api', ecosystemRouter);
+app.use('/api', dailyMissionsRouter);
 
 // ---- Public Configuration Endpoints ----
 app.get('/api/health', (_req, res) => {
@@ -495,9 +499,32 @@ async function startServer() {
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: false,
+      },
       appType: 'spa',
     });
+
+    // Vite 8's /@vite/client still attempts transport.connect() against port 24678
+    // even when hmr/ws are false in middleware mode; skip that dead connection while
+    // keeping all Vite client helpers (updateStyle, injectQuery, createHotContext) intact.
+    app.get('/@vite/client', async (_req, res, next) => {
+      try {
+        const transformed = await vite.transformRequest('/@vite/client');
+        if (!transformed) return next();
+        res.type('application/javascript').send(
+          transformed.code.replace(
+            'transport.connect(createHMRHandler(handleMessage));',
+            '/* HMR WebSocket disabled in middleware mode */'
+          )
+        );
+      } catch (err) {
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');

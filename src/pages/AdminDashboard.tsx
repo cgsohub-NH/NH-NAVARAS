@@ -24,6 +24,7 @@ import {
   Shield,
   ShieldAlert,
   Star,
+  Target,
   Trash2,
   Trophy,
   UserCheck,
@@ -44,6 +45,8 @@ import { AdminSponsorshipsPanel } from '../components/business/AdminSponsorships
 import { CollegeDashboardPanel } from '../components/platform/CollegeDashboardPanel';
 import { MentorReviewPanel } from '../components/platform/MentorReviewPanel';
 import { SuperAdminPlatformPanel } from '../components/platform/SuperAdminPlatformPanel';
+import { EcosystemAdminPanel } from '../components/platform/EcosystemAdminPanel';
+import { AdminDailyMissionsPanel } from '../components/missions/AdminDailyMissionsPanel';
 import { RoleBadge } from '../components/RoleBadge';
 import { useAppearance } from '../contexts/AppearanceContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -118,7 +121,9 @@ type AdminTab =
   | 'business-ads'
   | 'college-hub'
   | 'mentor-review'
+  | 'daily-missions'
   | 'scale-analytics'
+  | 'ecosystem-admin'
   | 'analytics'
   | 'settings';
 
@@ -145,6 +150,7 @@ const SIDEBAR_ITEMS: {
   { id: 'events', label: 'Events Management', icon: Calendar, group: 'Operations', perm: 'manage_events' },
   { id: 'projects', label: 'Project Management', icon: FolderGit2, group: 'Innovation', perm: 'review_projects' },
   { id: 'ideas', label: 'Innovation Ideas', icon: Lightbulb, group: 'Innovation', perm: 'review_ideas' },
+  { id: 'daily-missions', label: 'Daily Missions', icon: Target, group: 'Innovation', perm: 'review_task_submissions' },
   { id: 'stories', label: 'Student Voices', icon: Quote, group: 'Community', perm: 'manage_stories' },
   { id: 'certificates', label: 'Certificate Management', icon: Award, group: 'Recognition', perm: 'manage_certificates' },
   { id: 'leaderboard', label: 'Leaderboard', icon: Trophy, group: 'Recognition', perm: 'manage_xp' },
@@ -161,6 +167,7 @@ const SIDEBAR_ITEMS: {
   { id: 'college-hub', label: 'College Chapter Hub', icon: GraduationCap, group: 'Platform', perm: 'manage_own_college' },
   { id: 'mentor-review', label: 'Mentor Review Queue', icon: ShieldAlert, group: 'Platform', perm: 'mentor_projects' },
   { id: 'scale-analytics', label: 'National Scale & Badges', icon: Trophy, group: 'Platform', perm: 'view_platform_scale_analytics' },
+  { id: 'ecosystem-admin', label: 'Ecosystem & Plans', icon: Database, group: 'Platform', perm: 'manage_settings' },
   { id: 'analytics', label: 'Analytics', icon: BarChart3, group: 'Insights', perm: 'view_analytics' },
   { id: 'settings', label: 'Platform Settings', icon: Settings, group: 'System' },
 ];
@@ -300,6 +307,15 @@ export function AdminDashboard({
 
   const visibleItems = SIDEBAR_ITEMS.filter((item) => {
     if (!item.perm) return true;
+    if (item.id === 'daily-missions') {
+      const roleKey = myRbac?.roleKey || '';
+      return (
+        isAdmin ||
+        hasPermission('review_task_submissions') ||
+        hasPermission('manage_daily_tasks') ||
+        ['super_admin', 'admin', 'college_admin', 'faculty_coordinator', 'innovation_coordinator', 'mentor'].includes(roleKey)
+      );
+    }
     return isAdmin || hasPermission(item.perm);
   });
 
@@ -821,7 +837,9 @@ export function AdminDashboard({
           {tab === 'business-ads' && <AdminAdsPanel />}
           {tab === 'college-hub' && <CollegeDashboardPanel />}
           {tab === 'mentor-review' && <MentorReviewPanel />}
+          {tab === 'daily-missions' && <AdminDailyMissionsPanel />}
           {tab === 'scale-analytics' && <SuperAdminPlatformPanel />}
+          {tab === 'ecosystem-admin' && <EcosystemAdminPanel />}
 
           {tab === 'settings' && (
             <div className="space-y-6">

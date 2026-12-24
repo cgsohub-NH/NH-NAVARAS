@@ -21,7 +21,14 @@ export type PageRoute =
   | '/certificates'
   | '/verify'
   | '/business'
-  | '/teams';
+  | '/teams'
+  | '/learn'
+  | '/career'
+  | '/ventures'
+  | '/network'
+  | '/competitions'
+  | '/plans'
+  | '/missions';
 
 export type EventCategory =
   | 'Hackathons'
@@ -547,6 +554,13 @@ export interface XPTransaction {
   createdAt?: unknown;
 }
 
+export type StudentStoryCategory =
+  | 'featured'
+  | 'stories'
+  | 'innovators'
+  | 'builders'
+  | 'achievements';
+
 export interface StudentStory {
   id: string;
   studentName: string;
@@ -556,6 +570,20 @@ export interface StudentStory {
   avatarDataUrl?: string;
   achievement?: string;
   initials?: string;
+  collegeName?: string;
+  designation?: string;
+  category?: StudentStoryCategory;
+  about?: string;
+  skills?: string[];
+  projects?: string[];
+  awards?: string[];
+  linkedUserUid?: string;
+  memberStatus?: string;
+  verified?: boolean;
+  githubUrl?: string;
+  linkedinUrl?: string;
+  portfolioUrl?: string;
+  instagramUrl?: string;
   published: boolean;
   featured: boolean;
   displayOrder: number;

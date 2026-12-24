@@ -49,16 +49,13 @@ export function EventsPage({ events, registeredEventIds, isSample, onSelectEvent
 
       {/* Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#0F162B] border border-slate-200 dark:border-slate-800 w-fit">
+        <div className="flex flex-wrap items-center gap-2">
           {(['upcoming', 'ongoing', 'past', 'all'] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setStatusTab(tab)}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md capitalize transition-colors whitespace-nowrap ${
-                statusTab === tab
-                  ? 'bg-white dark:bg-[#7657FF] text-[#0B1020] dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-[#0B1020] dark:hover:text-white'
-              }`}
+              data-active={statusTab === tab ? 'true' : 'false'}
+              className="btn-chip px-4 py-1.5 text-xs capitalize whitespace-nowrap"
             >
               {tab}
             </button>
@@ -148,7 +145,7 @@ export function EventsPage({ events, registeredEventIds, isSample, onSelectEvent
 
                   <button
                     onClick={() => onSelectEvent(event)}
-                    className="w-full btn-navaras btn-navaras-primary py-2.5 text-xs"
+                    className={`w-full ${event.status === 'past' || registered ? 'btn-secondary' : 'btn-accent'} py-2.5 text-xs`}
                   >
                     {registered ? 'Manage Registration' : event.status === 'past' ? 'View Recap' : 'View Details & Register'}
                   </button>

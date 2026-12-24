@@ -51,6 +51,14 @@ service cloud.firestore {
       return !(key in data) || isStringList(data[key], maxLen);
     }
 
+    function isOptBoundedStringList(data, key, maxItems, maxItemLen) {
+      return !(key in data) || (
+        data[key] is list
+        && data[key].size() <= maxItems
+        && (data[key].size() == 0 || (data[key][0] is string && data[key][0].size() <= maxItemLen))
+      );
+    }
+
     // ---- Validation Blueprints ----
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'isPublic', 'role', 'createdAt', 'updatedAt'])
@@ -1316,16 +1324,34 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'studentName', 'branch', 'academicYear', 'story',
           'avatarDataUrl', 'achievement', 'initials',
+          'collegeName', 'designation', 'category', 'about',
+          'skills', 'projects', 'awards', 'linkedUserUid',
+          'memberStatus', 'verified', 'githubUrl', 'linkedinUrl',
+          'portfolioUrl', 'instagramUrl',
           'published', 'featured', 'displayOrder', 'createdByUid',
           'createdAt', 'updatedAt'
         ])
         && data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 100
         && data.branch is string && data.branch.size() >= 2 && data.branch.size() <= 120
         && data.academicYear is string && data.academicYear.size() >= 2 && data.academicYear.size() <= 40
-        && data.story is string && data.story.size() >= 10 && data.story.size() <= 800
+        && data.story is string && data.story.size() >= 10 && data.story.size() <= 1200
         && isOptString(data, 'avatarDataUrl', 20000)
-        && isOptString(data, 'achievement', 160)
+        && isOptString(data, 'achievement', 200)
         && isOptString(data, 'initials', 4)
+        && isOptString(data, 'collegeName', 140)
+        && isOptString(data, 'designation', 120)
+        && (!('category' in data) || (data.category is string && data.category in ['featured', 'stories', 'innovators', 'builders', 'achievements']))
+        && isOptString(data, 'about', 1200)
+        && isOptBoundedStringList(data, 'skills', 12, 40)
+        && isOptBoundedStringList(data, 'projects', 8, 140)
+        && isOptBoundedStringList(data, 'awards', 8, 140)
+        && (!('linkedUserUid' in data) || isValidId(data.linkedUserUid))
+        && isOptString(data, 'memberStatus', 60)
+        && (!('verified' in data) || data.verified is bool)
+        && isOptString(data, 'githubUrl', 240)
+        && isOptString(data, 'linkedinUrl', 240)
+        && isOptString(data, 'portfolioUrl', 240)
+        && isOptString(data, 'instagramUrl', 240)
         && data.published is bool
         && data.featured is bool
         && data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 1000
@@ -1539,7 +1565,16 @@ service cloud.firestore {
       allow update: if isValidId(storyId) && isAdmin() && isValidStudentStory(incoming())
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentName', 'branch', 'academicYear', 'story',
+          'avatarDataUrl', 'achievement', 'initials',
+          'collegeName', 'designation', 'category', 'about',
+          'skills', 'projects', 'awards', 'linkedUserUid',
+          'memberStatus', 'verified', 'githubUrl', 'linkedinUrl',
+          'portfolioUrl', 'instagramUrl',
+          'published', 'featured', 'displayOrder', 'updatedAt'
+        ]);
       allow delete: if isValidId(storyId) && isAdmin();
     }
 

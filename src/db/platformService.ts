@@ -255,6 +255,7 @@ export function formatPlatformUserSafe(u: typeof platformUsers.$inferSelect) {
     memberId: u.memberId || '',
     branch: u.branch || '',
     yearOfStudy: u.yearOfStudy || '',
+    semester: u.semester || '',
     photoDataUrl: u.photoDataUrl || '',
     roleKey: u.roleKey as NavarasRoleKey,
     roleLabel: ROLE_MAP[u.roleKey as NavarasRoleKey]?.label || u.roleKey,

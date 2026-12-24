@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { PWAInstallButton } from './mobile/PWAInstallButton';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useAppearance } from '../contexts/AppearanceContext';
@@ -31,12 +32,19 @@ const PRIMARY_LINKS: { label: string; route: PageRoute }[] = [
 ];
 
 const MORE_LINKS: { label: string; route: PageRoute }[] = [
+  { label: 'Learning Hub', route: '/learn' },
+  { label: 'Career & Resume', route: '/career' },
+  { label: 'Ventures & Startups', route: '/ventures' },
+  { label: 'Network & DMs', route: '/network' },
+  { label: 'Competitions', route: '/competitions' },
+  { label: 'Plans & Pro', route: '/plans' },
   { label: 'Share Idea', route: '/share-idea' },
   { label: 'Student Teams', route: '/teams' },
   { label: 'Business Hub', route: '/business' },
   { label: 'Certificates', route: '/certificates' },
   { label: 'Opportunities', route: '/opportunities' },
   { label: 'Ask Seniors', route: '/questions' },
+  { label: 'Daily Missions', route: '/missions' },
   { label: 'Tasks', route: '/tasks' },
   { label: 'Skills', route: '/skills' },
   { label: 'Leaderboard', route: '/leaderboard' },
@@ -192,7 +200,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             onClick={toggleTheme}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#080B16]/15 dark:border-white/15 bg-white/65 dark:bg-[#080B16]/60 text-[#080B16] dark:text-white hover:border-[#FF9933]/70 transition-all duration-200 hover:-translate-y-0.5"
+            className="btn-icon"
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
           >
             {theme === 'dark' ? <Sun className="w-4 h-4 text-[#FF9933]" /> : <Moon className="w-4 h-4 text-[#000080]" />}
@@ -202,9 +210,9 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
             <div className="relative hidden sm:block" ref={userRef}>
               <button
                 onClick={() => setUserMenuOpen((o) => !o)}
-                className="btn-navaras btn-navaras-primary px-3.5 py-2 text-xs"
+                className="btn-primary px-3.5 py-1.5 text-xs"
               >
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#FF9933] text-[10px] font-bold text-[#080B16]">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#141008] text-[10px] font-bold text-[#FFE8B6]">
                   {profile?.initials || 'NV'}
                 </span>
                 <span className="max-w-[110px] truncate">{profile?.displayName?.split(' ')[0] || 'Account'}</span>
@@ -230,7 +238,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
                     </div>
                     <button
                       onClick={() => go('/dashboard')}
-                      className="w-full flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 transition-colors"
+                      className="w-full flex items-center gap-2.5 rounded-full px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 transition-colors"
                     >
                       <LayoutDashboard className="w-4 h-4 text-[#000080] dark:text-[#FF9933]" />
                       Student Dashboard
@@ -238,15 +246,18 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
                     {canAccessConsole && (
                       <button
                         onClick={() => go('/admin')}
-                        className="w-full flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 transition-colors"
+                        className="w-full flex items-center gap-2.5 rounded-full px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 transition-colors"
                       >
                         <Shield className="w-4 h-4 text-[#FF9933]" />
                         Admin Console
                       </button>
                     )}
+                    <div className="mt-1 px-1">
+                      <PWAInstallButton variant="full" className="!py-2 !text-xs" />
+                    </div>
                     <button
                       onClick={handleLogout}
-                      className="w-full flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 mt-1 transition-colors"
+                      className="w-full flex items-center gap-2.5 rounded-full px-3.5 py-2 text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 mt-1 transition-colors"
                     >
                       <LogOut className="w-4 h-4" />
                       Sign Out
@@ -258,7 +269,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
           ) : (
             <button
               onClick={() => go('/auth')}
-              className="hidden sm:inline-flex btn-navaras btn-navaras-primary px-5 py-2 text-xs"
+              className="hidden sm:inline-flex btn-secondary px-5 py-2 text-xs"
             >
               Sign In
             </button>
@@ -266,7 +277,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
 
           <button
             onClick={() => setMobileOpen((o) => !o)}
-            className="inline-flex lg:hidden h-9 w-9 items-center justify-center rounded-xl border border-[#080B16]/15 dark:border-white/15 bg-white/70 dark:bg-[#080B16]/60 text-[#080B16] dark:text-white"
+            className="btn-icon lg:hidden"
             aria-label="Toggle navigation menu"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -314,25 +325,26 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
               </div>
 
               <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2">
+                <PWAInstallButton variant="full" />
                 {user ? (
                   <>
                     <button
                       onClick={() => go('/dashboard')}
-                      className="btn-navaras btn-navaras-primary w-full py-2.5 text-sm"
+                      className="btn-primary w-full py-2.5 text-sm"
                     >
                       Student Dashboard
                     </button>
                     {canAccessConsole && (
                       <button
                         onClick={() => go('/admin')}
-                        className="btn-navaras btn-navaras-outline w-full py-2.5 text-sm"
+                        className="btn-secondary w-full py-2.5 text-sm"
                       >
                         Admin Console
                       </button>
                     )}
                     <button
                       onClick={handleLogout}
-                      className="w-full rounded-xl border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 px-4 py-2.5 text-sm font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+                      className="btn-secondary w-full py-2.5 text-sm !text-rose-300"
                     >
                       Sign Out
                     </button>
@@ -340,7 +352,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
                 ) : (
                   <button
                     onClick={() => go('/auth')}
-                    className="btn-navaras btn-navaras-primary w-full py-2.5 text-sm"
+                    className="btn-primary w-full py-2.5 text-sm"
                   >
                     Sign In / Join NAVARAS
                   </button>

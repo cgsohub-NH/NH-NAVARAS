@@ -87,7 +87,7 @@ export function CertificatesPage({
           </div>
           <button
             type="submit"
-            className="rounded-lg bg-[#000080] hover:bg-[#000066] text-white px-4 py-2 text-xs font-semibold shrink-0"
+            className="btn-primary px-5 py-2 text-xs shrink-0"
           >
             Verify
           </button>
@@ -125,7 +125,7 @@ export function CertificatesPage({
           </p>
           <button
             onClick={() => onNavigate('/auth')}
-            className="rounded-lg bg-[#080B16] dark:bg-[#FF9933] text-white dark:text-[#080B16] px-5 py-2.5 text-sm font-semibold"
+            className="btn-primary px-6 py-2.5 text-sm"
           >
             Sign In
           </button>
@@ -143,7 +143,7 @@ export function CertificatesPage({
           </p>
           <button
             onClick={() => onNavigate('/leaderboard')}
-            className="rounded-lg border border-slate-300 dark:border-slate-700 px-5 py-2.5 text-sm font-semibold text-[#080B16] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800"
+            className="btn-secondary px-6 py-2.5 text-sm"
           >
             View Leaderboard
           </button>
@@ -195,20 +195,20 @@ export function CertificatesPage({
                   <button
                     onClick={() => handleDownload(cert)}
                     disabled={downloadingId === cert.certId}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#080B16] dark:bg-[#FF9933] text-white dark:text-[#080B16] px-4 py-2 text-xs font-semibold hover:opacity-90 disabled:opacity-60"
+                    className="btn-accent px-5 py-2 text-xs"
                   >
                     <Download className="w-3.5 h-3.5" />
                     {downloadingId === cert.certId ? 'Generating PDF...' : 'Download PDF'}
                   </button>
                   <button
                     onClick={() => setPreviewCert(cert)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-[#080B16] dark:text-white"
+                    className="btn-secondary px-4 py-2 text-xs"
                   >
                     Preview
                   </button>
                   <button
                     onClick={() => onOpenVerify(cert.certId)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-[#000080] dark:text-cyan-400"
+                    className="btn-secondary px-4 py-2 text-xs"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     Verify Page
@@ -287,13 +287,13 @@ export function CertificatesPage({
                 <div className="pt-4 flex items-center justify-center gap-3">
                   <button
                     onClick={() => handleDownload(previewCert)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#080B16] text-white px-5 py-2 text-xs font-semibold"
+                    className="btn-accent px-5 py-2 text-xs"
                   >
                     <Download className="w-3.5 h-3.5" /> Download Vector PDF
                   </button>
                   <button
                     onClick={() => setPreviewCert(null)}
-                    className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+                    className="btn-secondary px-5 py-2 text-xs"
                   >
                     Close
                   </button>
