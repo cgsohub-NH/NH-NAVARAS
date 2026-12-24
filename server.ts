@@ -515,10 +515,15 @@ async function startServer() {
         const transformed = await vite.transformRequest('/@vite/client');
         if (!transformed) return next();
         res.type('application/javascript').send(
-          transformed.code.replace(
-            'transport.connect(createHMRHandler(handleMessage));',
-            '/* HMR WebSocket disabled in middleware mode */'
-          )
+          transformed.code
+            .replace(
+              'transport.connect(createHMRHandler(handleMessage));',
+              '/* HMR WebSocket disabled in middleware mode */'
+            )
+            .replace(
+              'else throw new SendBeforeConnectError("send was called before connect");',
+              'else return;'
+            )
         );
       } catch (err) {
         next(err);
