@@ -2,9 +2,19 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const rawUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
 const rawAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
+const rawPublishableKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '').trim();
+
+// Prefer the standard anon key if set, otherwise fall back to the newer publishable key.
+const rawClientKey = rawAnonKey || rawPublishableKey;
 
 function isValidSupabaseUrl(value: string): boolean {
-  if (!value || value.includes('YOUR_SUPABASE_URL')) return false;
+  if (
+    !value ||
+    value.includes('YOUR_SUPABASE_URL') ||
+    value.includes('YOUR_PROJECT_REF')
+  ) {
+    return false;
+  }
   try {
     const parsed = new URL(value);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
@@ -13,25 +23,67 @@ function isValidSupabaseUrl(value: string): boolean {
   }
 }
 
-export const isSupabaseConfigured =
-  isValidSupabaseUrl(rawUrl) &&
-  Boolean(rawAnonKey) &&
-  !rawAnonKey.includes('YOUR_SUPABASE_ANON_KEY');
-
-if (!isSupabaseConfigured && typeof console !== 'undefined') {
-  console.warn(
-    '[NAVARAS] Supabase credentials (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) are missing or unconfigured. ' +
-      'Falling back safely to the existing configured backend without crashing. ' +
-      'Add your project keys to .env (see .env.example) to enable Supabase persistence and Auth.'
+function isPlaceholderKey(value: string): boolean {
+  return (
+    !value ||
+    value.includes('YOUR_SUPABASE_ANON_KEY') ||
+    value.includes('YOUR_SUPABASE_PUBLISHABLE_KEY')
   );
 }
 
 /**
- * Shared Supabase client instance.
- * Returns `null` when VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are not configured.
+ * Basic client-side safety check to prevent accidentally bundling a privileged
+ * Supabase secret / service_role key into public browser code.
+ */
+function looksLikePrivateServerKey(value: string): boolean {
+  if (!value) return false;
+  if (value.startsWith('sb_secret_')) return true;
+  // Detect JWTs whose decoded payload declares role === "service_role"
+  const parts = value.split('.');
+  if (parts.length === 3 && typeof atob === 'function') {
+    try {
+      const normalized = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
+      const payload = JSON.parse(atob(padded)) as { role?: string };
+      if (payload?.role === 'service_role') return true;
+    } catch {
+      // Non-JWT or malformed token; ignore safely
+    }
+  }
+  return false;
+}
+
+const hasUnsafeKey = looksLikePrivateServerKey(rawClientKey);
+
+if (hasUnsafeKey && typeof console !== 'undefined') {
+  console.error(
+    '[NAVARAS Security] Refusing to initialize Supabase browser client with a private server/service_role key. ' +
+      'Use only your public anon key (VITE_SUPABASE_ANON_KEY) or publishable key (VITE_SUPABASE_PUBLISHABLE_KEY) in frontend env vars.'
+  );
+}
+
+export const isSupabaseConfigured =
+  isValidSupabaseUrl(rawUrl) && !isPlaceholderKey(rawClientKey) && !hasUnsafeKey;
+
+export const supabaseConfigStatus: 'configured' | 'missing' | 'unsafe_key' = hasUnsafeKey
+  ? 'unsafe_key'
+  : isSupabaseConfigured
+    ? 'configured'
+    : 'missing';
+
+if (!isSupabaseConfigured && !hasUnsafeKey && typeof console !== 'undefined') {
+  console.warn(
+    '[NAVARAS] Supabase credentials (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY or VITE_SUPABASE_PUBLISHABLE_KEY) are not configured. ' +
+      'Using the primary Firebase Auth + Express/PostgreSQL backend without crashing.'
+  );
+}
+
+/**
+ * Shared Supabase browser client instance (public client key only).
+ * Returns `null` when credentials are missing, placeholders, or unsafe.
  */
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(rawUrl, rawAnonKey, {
+  ? createClient(rawUrl, rawClientKey, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
