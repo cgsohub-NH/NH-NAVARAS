@@ -285,7 +285,7 @@ export function EcosystemDashboardWidget({ onNavigate }: EcosystemDashboardWidge
               { label: 'Learning Hub', sub: `${data.enrollmentsCount} enrolled`, route: '/learn' as PageRoute, icon: BookOpen, color: 'text-[#FF9933]' },
               { label: 'Career & Resume', sub: `${data.recommendedOpportunities.length} live jobs`, route: '/career' as PageRoute, icon: Briefcase, color: 'text-[#000080] dark:text-[#7AA2FF]' },
               { label: 'Ventures & Ideas', sub: 'Startups & founders', route: '/ventures' as PageRoute, icon: Sparkles, color: 'text-[#138808] dark:text-emerald-400' },
-              { label: 'Network & DMs', sub: `${data.suggestedConnections.length} peers`, route: '/network' as PageRoute, icon: Users, color: 'text-indigo-500' },
+              { label: 'Mentor Hub', sub: 'Verified guidance', route: '/mentors' as PageRoute, icon: Users, color: 'text-indigo-500' },
               { label: 'Competitions', sub: `${data.upcomingCompetitions.length} open`, route: '/competitions' as PageRoute, icon: Trophy, color: 'text-amber-500' },
               { label: 'Plans & Pro', sub: data.profile?.monetizationTier || 'free', route: '/plans' as PageRoute, icon: Award, color: 'text-cyan-600 dark:text-cyan-400' },
             ].map((item) => {

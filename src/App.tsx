@@ -43,6 +43,8 @@ import { VenturesPage } from './pages/VenturesPage';
 import { NetworkPage } from './pages/NetworkPage';
 import { CompetitionsPage } from './pages/CompetitionsPage';
 import { PlansPage } from './pages/PlansPage';
+import { MentorsPage } from './pages/MentorsPage';
+import { EarningHubPage } from './pages/EarningHubPage';
 import { DEFAULT_SITE_STATS } from './lib/constants';
 import {
   createProject,
@@ -88,6 +90,8 @@ const VALID_ROUTES: PageRoute[] = [
   '/network',
   '/competitions',
   '/plans',
+  '/mentors',
+  '/earning',
 ];
 
 function parseLocation(): {
@@ -142,6 +146,8 @@ const ROUTE_TITLES: Record<PageRoute, string> = {
   '/network': 'Network, Mentors & Direct Messaging | NAVARAS',
   '/competitions': 'Competitions & Innovation Challenges | NAVARAS',
   '/plans': 'Plans & Memberships | NAVARAS',
+  '/mentors': 'Mentor Hub | NAVARAS – Campus Innovators',
+  '/earning': 'Earning Hub – Verified Paid Opportunities | NAVARAS',
 };
 
 function AppContent() {
@@ -438,6 +444,8 @@ function AppContent() {
           {route === '/network' && <NetworkPage onNavigate={navigate} />}
           {route === '/competitions' && <CompetitionsPage onNavigate={navigate} />}
           {route === '/plans' && <PlansPage onNavigate={navigate} />}
+          {route === '/mentors' && <MentorsPage onNavigate={navigate} />}
+          {route === '/earning' && <EarningHubPage onNavigate={navigate} />}
           {route === '/admin' && (
             <AdminDashboard
               stats={stats}

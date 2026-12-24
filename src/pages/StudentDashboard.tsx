@@ -68,6 +68,9 @@ import { LiveCountdown } from '../components/missions/LiveCountdown';
 import { RankProfileCard } from '../components/ranks/RankProfileCard';
 import { RankShowcaseGallery } from '../components/ranks/RankShowcaseGallery';
 import { PWAInstallButton } from '../components/mobile/PWAInstallButton';
+import { WorkWithNavarasPanel } from '../components/workforce/WorkWithNavarasPanel';
+import { StudentWalletPanel } from '../components/earning/StudentWalletPanel';
+import { StudentMasterOverviewWidget } from '../components/earning/StudentMasterOverviewWidget';
 import {
   fetchMissionCatalog,
   fetchMissionDashboard,
@@ -111,6 +114,8 @@ type DashboardTab =
   | 'saved'
   | 'community'
   | 'notifications'
+  | 'work-with-navaras'
+  | 'wallet'
   | 'settings';
 
 export function StudentDashboard({
@@ -128,12 +133,14 @@ export function StudentDashboard({
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<DashboardTab>(
-    requestedTab === 'notifications' ? 'notifications' : 'overview'
+    requestedTab === 'notifications' || requestedTab === 'wallet' || requestedTab === 'work-with-navaras'
+      ? requestedTab
+      : 'overview'
   );
 
   useEffect(() => {
-    if (requestedTab === 'notifications') {
-      setTab('notifications');
+    if (requestedTab === 'notifications' || requestedTab === 'wallet' || requestedTab === 'work-with-navaras') {
+      setTab(requestedTab);
     } else if (requestedTab === null) {
       setTab((prev) => (prev === 'notifications' ? 'overview' : prev));
     }
@@ -613,6 +620,8 @@ export function StudentDashboard({
             { id: 'events', label: `Events (${registrations.length})` },
             { id: 'saved', label: `Saved (${savedProjects.length})` },
             { id: 'community', label: 'Connections' },
+            { id: 'work-with-navaras', label: 'Work With NAVARAS' },
+            { id: 'wallet', label: 'Wallet & Payments' },
             { id: 'notifications', label: `Alerts${unreadCount ? ` (${unreadCount})` : ''}` },
             { id: 'settings', label: 'Registration Details' },
           ] as { id: DashboardTab; label: string }[]
@@ -694,6 +703,12 @@ export function StudentDashboard({
 
           {/* Core Growth Journey Strip */}
           <GrowthJourneyBar onNavigate={onNavigate} />
+
+          {/* Level Progress, Daily Login XP, Earnings & Recommended Opportunities */}
+          <StudentMasterOverviewWidget
+            onNavigate={onNavigate}
+            onOpenWallet={() => setTab('wallet')}
+          />
 
           {/* Live Assigned Tasks & Upcoming Deadlines */}
           <div className="rounded-2xl border border-slate-200 dark:border-cyan-500/20 bg-white dark:bg-[#0B1226] p-6 space-y-4">
@@ -1460,6 +1475,8 @@ export function StudentDashboard({
       {tab === 'platform-profile' && <ProfileConsentPanel />}
       {tab === 'platform-projects' && <MyProjectsPanel />}
       {tab === 'achievements' && <AchievementsPanel onOpenVerify={onOpenVerify} />}
+      {tab === 'work-with-navaras' && <WorkWithNavarasPanel />}
+      {tab === 'wallet' && <StudentWalletPanel onNavigate={onNavigate} />}
 
       {/* Animated Student Profile Modal */}
       <StudentProfileModal

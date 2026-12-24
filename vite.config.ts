@@ -13,16 +13,10 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'auto',
-        includeAssets: [
-          'favicon.svg',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
-        ],
+        includeAssets: [],
         manifest: {
           id: '/',
-          name: 'NAVARAS – Student Innovation & Growth Platform',
+          name: 'NAVARAS',
           short_name: 'NAVARAS',
           description:
             'Empowering Indian students to learn, innovate, complete daily missions, build projects, collaborate in teams, and grow their careers.',
@@ -35,19 +29,19 @@ export default defineConfig(() => {
           categories: ['education', 'productivity', 'social'],
           icons: [
             {
-              src: 'pwa-192x192.png',
+              src: '/pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: 'pwa-512x512.png',
+              src: '/pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: 'pwa-maskable-512x512.png',
+              src: '/pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -59,40 +53,61 @@ export default defineConfig(() => {
               short_name: 'Tasks',
               description: 'Open branch-wise daily missions and deadlines',
               url: '/missions',
-              icons: [{src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
             },
             {
               name: 'Student Projects',
               short_name: 'Projects',
               description: 'Explore campus innovation projects',
               url: '/projects',
-              icons: [{src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
             },
             {
               name: 'Notifications',
               short_name: 'Alerts',
               description: 'View task deadlines, approvals, and announcements',
               url: '/dashboard?tab=notifications',
-              icons: [{src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
             },
             {
               name: 'My Profile',
               short_name: 'Profile',
               description: 'Open your student dashboard and rank medal',
               url: '/dashboard',
-              icons: [{src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
             },
           ],
         },
         workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-          globIgnores: ['**/uploads/**'],
+          globIgnores: ['**/uploads/**', 'manifest.json', 'manifest.webmanifest'],
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/__\//, /^\/uploads\//, /^\/offline\.html$/],
           runtimeCaching: [
             {
-              urlPattern: /^\/api\//,
+              // Never cache backend API responses (auth, student data, wallet, payroll, admin)
+              urlPattern: ({url}) =>
+                url.pathname.startsWith('/api/') ||
+                url.pathname.startsWith('/__/') ||
+                url.pathname.startsWith('/uploads/'),
+              handler: 'NetworkOnly',
+            },
+            {
+              // Never cache Firebase Auth, Firestore, Storage, or Supabase private data
+              urlPattern:
+                /^https:\/\/(identitytoolkit|securetoken|firestore|firebaseinstallations|firebasestorage)\.googleapis\.com\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^https:\/\/.*\.firebaseapp\.com\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
               handler: 'NetworkOnly',
             },
             {

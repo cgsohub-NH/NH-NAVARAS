@@ -34,8 +34,10 @@ const PRIMARY_LINKS: { label: string; route: PageRoute }[] = [
 const MORE_LINKS: { label: string; route: PageRoute }[] = [
   { label: 'Learning Hub', route: '/learn' },
   { label: 'Career & Resume', route: '/career' },
+  { label: 'Earning Hub', route: '/earning' },
   { label: 'Ventures & Startups', route: '/ventures' },
   { label: 'Network & DMs', route: '/network' },
+  { label: 'Mentor Hub', route: '/mentors' },
   { label: 'Competitions', route: '/competitions' },
   { label: 'Plans & Pro', route: '/plans' },
   { label: 'Share Idea', route: '/share-idea' },

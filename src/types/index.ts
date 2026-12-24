@@ -28,7 +28,9 @@ export type PageRoute =
   | '/network'
   | '/competitions'
   | '/plans'
-  | '/missions';
+  | '/missions'
+  | '/mentors'
+  | '/earning';
 
 export type EventCategory =
   | 'Hackathons'

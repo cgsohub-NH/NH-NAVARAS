@@ -46,7 +46,12 @@ import { CollegeDashboardPanel } from '../components/platform/CollegeDashboardPa
 import { MentorReviewPanel } from '../components/platform/MentorReviewPanel';
 import { SuperAdminPlatformPanel } from '../components/platform/SuperAdminPlatformPanel';
 import { EcosystemAdminPanel } from '../components/platform/EcosystemAdminPanel';
+import { AdminMentorVerificationPanel } from '../components/platform/AdminMentorVerificationPanel';
 import { AdminDailyMissionsPanel } from '../components/missions/AdminDailyMissionsPanel';
+import { AdminTalentWorkforcePanel } from '../components/workforce/AdminTalentWorkforcePanel';
+import { AdminPayrollPanel } from '../components/workforce/AdminPayrollPanel';
+import { AdminEarningHubPanel } from '../components/earning/AdminEarningHubPanel';
+import { AdminXpRulesPanel } from '../components/earning/AdminXpRulesPanel';
 import { RoleBadge } from '../components/RoleBadge';
 import { useAppearance } from '../contexts/AppearanceContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -121,9 +126,14 @@ type AdminTab =
   | 'business-ads'
   | 'college-hub'
   | 'mentor-review'
+  | 'mentor-verification'
   | 'daily-missions'
   | 'scale-analytics'
   | 'ecosystem-admin'
+  | 'talent-workforce'
+  | 'team-payroll'
+  | 'earning-hub'
+  | 'xp-rules'
   | 'analytics'
   | 'settings';
 
@@ -166,8 +176,13 @@ const SIDEBAR_ITEMS: {
   { id: 'business-ads', label: 'Advertising & Promos', icon: Megaphone, group: 'Business', perm: 'manage_advertising' },
   { id: 'college-hub', label: 'College Chapter Hub', icon: GraduationCap, group: 'Platform', perm: 'manage_own_college' },
   { id: 'mentor-review', label: 'Mentor Review Queue', icon: ShieldAlert, group: 'Platform', perm: 'mentor_projects' },
+  { id: 'mentor-verification', label: 'Mentor Verification', icon: UserCheck, group: 'Platform', perm: 'verify_students' },
   { id: 'scale-analytics', label: 'National Scale & Badges', icon: Trophy, group: 'Platform', perm: 'view_platform_scale_analytics' },
   { id: 'ecosystem-admin', label: 'Ecosystem & Plans', icon: Database, group: 'Platform', perm: 'manage_settings' },
+  { id: 'talent-workforce', label: 'Talent & Workforce', icon: Briefcase, group: 'Workforce', perm: 'manage_hiring' },
+  { id: 'team-payroll', label: 'Team Payroll & Payments', icon: IndianRupee, group: 'Workforce', perm: 'approve_workforce_payments' },
+  { id: 'earning-hub', label: 'Earning Opportunities', icon: IndianRupee, group: 'Workforce', perm: 'manage_opportunities' },
+  { id: 'xp-rules', label: 'XP Rules & Levels', icon: Star, group: 'Recognition', perm: 'manage_xp' },
   { id: 'analytics', label: 'Analytics', icon: BarChart3, group: 'Insights', perm: 'view_analytics' },
   { id: 'settings', label: 'Platform Settings', icon: Settings, group: 'System' },
 ];
@@ -314,6 +329,26 @@ export function AdminDashboard({
         hasPermission('review_task_submissions') ||
         hasPermission('manage_daily_tasks') ||
         ['super_admin', 'admin', 'college_admin', 'faculty_coordinator', 'innovation_coordinator', 'mentor'].includes(roleKey)
+      );
+    }
+    if (item.id === 'talent-workforce') {
+      const roleKey = myRbac?.roleKey || '';
+      return (
+        roleKey === 'super_admin' ||
+        hasPermission('manage_hiring') ||
+        hasPermission('review_hiring_applications') ||
+        hasPermission('manage_internal_team') ||
+        hasPermission('assign_internal_work') ||
+        ['hr_admin', 'project_manager'].includes(roleKey)
+      );
+    }
+    if (item.id === 'team-payroll') {
+      const roleKey = myRbac?.roleKey || '';
+      return (
+        roleKey === 'super_admin' ||
+        hasPermission('manage_workforce_payroll') ||
+        hasPermission('approve_workforce_payments') ||
+        roleKey === 'finance_admin'
       );
     }
     return isAdmin || hasPermission(item.perm);
@@ -837,9 +872,14 @@ export function AdminDashboard({
           {tab === 'business-ads' && <AdminAdsPanel />}
           {tab === 'college-hub' && <CollegeDashboardPanel />}
           {tab === 'mentor-review' && <MentorReviewPanel />}
+          {tab === 'mentor-verification' && <AdminMentorVerificationPanel />}
           {tab === 'daily-missions' && <AdminDailyMissionsPanel />}
           {tab === 'scale-analytics' && <SuperAdminPlatformPanel />}
           {tab === 'ecosystem-admin' && <EcosystemAdminPanel />}
+          {tab === 'talent-workforce' && <AdminTalentWorkforcePanel />}
+          {tab === 'team-payroll' && <AdminPayrollPanel />}
+          {tab === 'earning-hub' && <AdminEarningHubPanel />}
+          {tab === 'xp-rules' && <AdminXpRulesPanel />}
 
           {tab === 'settings' && (
             <div className="space-y-6">

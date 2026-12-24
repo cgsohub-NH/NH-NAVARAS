@@ -9,6 +9,9 @@ export type NavarasRoleKey =
   | 'event_manager'
   | 'innovation_coordinator'
   | 'community_manager'
+  | 'hr_admin'
+  | 'project_manager'
+  | 'finance_admin'
   | 'student_innovator'
   | 'general_student';
 
@@ -51,7 +54,13 @@ export type NavarasPermission =
   | 'submit_projects'
   | 'register_events'
   | 'manage_daily_tasks'
-  | 'review_task_submissions';
+  | 'review_task_submissions'
+  | 'manage_hiring'
+  | 'review_hiring_applications'
+  | 'manage_internal_team'
+  | 'assign_internal_work'
+  | 'manage_workforce_payroll'
+  | 'approve_workforce_payments';
 
 export const ALL_PERMISSIONS: { key: NavarasPermission; label: string; group: string }[] = [
   { key: 'full_access', label: 'Full Platform Access', group: 'System' },
@@ -93,6 +102,12 @@ export const ALL_PERMISSIONS: { key: NavarasPermission; label: string; group: st
   { key: 'register_events', label: 'Register for Events', group: 'Student' },
   { key: 'manage_daily_tasks', label: 'Manage Daily Missions', group: 'Daily Missions' },
   { key: 'review_task_submissions', label: 'Review Task Submissions', group: 'Daily Missions' },
+  { key: 'manage_hiring', label: 'Manage Hiring Opportunities', group: 'Talent & Workforce' },
+  { key: 'review_hiring_applications', label: 'Review Applications & Issue Offers', group: 'Talent & Workforce' },
+  { key: 'manage_internal_team', label: 'Manage Internal Team & Roles', group: 'Talent & Workforce' },
+  { key: 'assign_internal_work', label: 'Assign Work & Review Submissions', group: 'Talent & Workforce' },
+  { key: 'manage_workforce_payroll', label: 'Manage Payroll & Agreements', group: 'Team Payroll' },
+  { key: 'approve_workforce_payments', label: 'Approve & Record Payments', group: 'Team Payroll' },
 ];
 
 export interface RoleDefinitionDTO {
@@ -332,6 +347,62 @@ export const DEFAULT_ROLE_DEFINITIONS: RoleDefinitionDTO[] = [
     ],
   },
   {
+    roleKey: 'hr_admin',
+    label: 'HR Admin',
+    shortLabel: 'HR Admin',
+    description: 'Manage internal NAVARAS hiring opportunities, review student applications, schedule interviews, issue written offers, and manage internal team membership. Cannot approve payments.',
+    badgeColor: '#0EA5E9',
+    hierarchyLevel: 72,
+    isSystemProtected: false,
+    permissions: [
+      'view_users',
+      'manage_hiring',
+      'review_hiring_applications',
+      'manage_internal_team',
+      'view_analytics',
+      'submit_ideas',
+      'submit_projects',
+      'register_events',
+    ],
+  },
+  {
+    roleKey: 'project_manager',
+    label: 'Project Manager',
+    shortLabel: 'Project Mgr',
+    description: 'Assign internal work, set deliverables and deadlines, and review team member submissions with feedback. Cannot approve hiring offers or payments.',
+    badgeColor: '#6366F1',
+    hierarchyLevel: 68,
+    isSystemProtected: false,
+    permissions: [
+      'view_users',
+      'assign_internal_work',
+      'review_projects',
+      'view_analytics',
+      'submit_ideas',
+      'submit_projects',
+      'register_events',
+    ],
+  },
+  {
+    roleKey: 'finance_admin',
+    label: 'Finance Admin',
+    shortLabel: 'Finance Admin',
+    description: 'Manage internal compensation agreements, review and approve pending payments, record verified payouts and receipts, and audit payroll records. Separate from hiring permissions.',
+    badgeColor: '#22C55E',
+    hierarchyLevel: 74,
+    isSystemProtected: false,
+    permissions: [
+      'manage_finance',
+      'manage_workforce_payroll',
+      'approve_workforce_payments',
+      'view_audit',
+      'view_analytics',
+      'submit_ideas',
+      'submit_projects',
+      'register_events',
+    ],
+  },
+  {
     roleKey: 'student_innovator',
     label: 'Student Innovator',
     shortLabel: 'Innovator',
@@ -391,6 +462,12 @@ export const CONSOLE_ACCESS_PERMISSIONS: NavarasPermission[] = [
   'view_platform_scale_analytics',
   'manage_daily_tasks',
   'review_task_submissions',
+  'manage_hiring',
+  'review_hiring_applications',
+  'manage_internal_team',
+  'assign_internal_work',
+  'manage_workforce_payroll',
+  'approve_workforce_payments',
 ];
 
 export interface AppearanceConfigDTO {

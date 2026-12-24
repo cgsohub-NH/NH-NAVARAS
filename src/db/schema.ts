@@ -989,4 +989,516 @@ export const notificationPreferences = pgTable('notification_preferences', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
+// ---- Mentor Hub & Skill Hub Extensions ----
+
+export const mentors = pgTable(
+  'mentors',
+  {
+    id: serial('id').primaryKey(),
+    userUid: text('user_uid').notNull().unique(),
+    displayName: text('display_name').notNull(),
+    headline: text('headline').notNull().default(''),
+    bio: text('bio').notNull().default(''),
+    companyOrCollege: text('company_or_college').notNull().default(''),
+    roleTitle: text('role_title').notNull().default(''),
+    expertiseJson: text('expertise_json').notNull().default('[]'),
+    sessionTypesJson: text('session_types_json').notNull().default('["career_guidance","project_feedback"]'),
+    yearsExperience: integer('years_experience').notNull().default(1),
+    availabilityLabel: text('availability_label').notNull().default('Flexible weekly slots'),
+    linkedinUrl: text('linkedin_url').notNull().default(''),
+    portfolioUrl: text('portfolio_url').notNull().default(''),
+    status: text('status').notNull().default('pending'), // pending | approved | rejected
+    verified: boolean('verified').notNull().default(false),
+    ratingSum: integer('rating_sum').notNull().default(0),
+    ratingCount: integer('rating_count').notNull().default(0),
+    sessionsCompleted: integer('sessions_completed').notNull().default(0),
+    adminNote: text('admin_note').notNull().default(''),
+    reviewedByUid: text('reviewed_by_uid').notNull().default(''),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    statusIdx: index('mentors_status_idx').on(table.status, table.verified),
+  })
+);
+
+export const mentorshipRequests = pgTable(
+  'mentorship_requests',
+  {
+    id: serial('id').primaryKey(),
+    mentorId: integer('mentor_id').notNull(),
+    studentUid: text('student_uid').notNull(),
+    studentName: text('student_name').notNull(),
+    studentBranch: text('student_branch').notNull().default(''),
+    topic: text('topic').notNull(),
+    requestType: text('request_type').notNull().default('career_guidance'), // career_guidance | project_feedback | skill_guidance | doubt_solving
+    message: text('message').notNull(),
+    consentToShareProfile: boolean('consent_to_share_profile').notNull().default(false),
+    status: text('status').notNull().default('pending'), // pending | accepted | completed | declined
+    mentorReply: text('mentor_reply').notNull().default(''),
+    studentRating: integer('student_rating'), // 1..5 nullable
+    studentFeedback: text('student_feedback').notNull().default(''),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    mentorIdx: index('mentorship_requests_mentor_idx').on(table.mentorId, table.status),
+    studentIdx: index('mentorship_requests_student_idx').on(table.studentUid, table.createdAt),
+  })
+);
+
+export const savedLearningResources = pgTable(
+  'saved_learning_resources',
+  {
+    id: serial('id').primaryKey(),
+    userUid: text('user_uid').notNull(),
+    courseId: integer('course_id').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    userCourseUq: uniqueIndex('saved_learning_resources_user_course_uq').on(table.userUid, table.courseId),
+    userIdx: index('saved_learning_resources_user_idx').on(table.userUid),
+  })
+);
+
+export const studentRoadmapProgress = pgTable(
+  'student_roadmap_progress',
+  {
+    id: serial('id').primaryKey(),
+    userUid: text('user_uid').notNull(),
+    roadmapKey: text('roadmap_key').notNull(),
+    completedStepsJson: text('completed_steps_json').notNull().default('[]'),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    userRoadmapUq: uniqueIndex('student_roadmap_progress_user_roadmap_uq').on(table.userUid, table.roadmapKey),
+  })
+);
+
+// ---- NAVARAS Talent Hiring, Internal Team & Student Payment System (15 Tables) ----
+
+export const internalDepartments = pgTable(
+  'internal_departments',
+  {
+    id: serial('id').primaryKey(),
+    code: text('code').notNull().unique(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    headUid: text('head_uid').notNull().default(''),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    activeIdx: index('internal_departments_active_idx').on(table.isActive),
+  })
+);
+
+export const internalRoles = pgTable(
+  'internal_roles',
+  {
+    id: serial('id').primaryKey(),
+    code: text('code').notNull().unique(),
+    title: text('title').notNull(),
+    departmentId: integer('department_id'),
+    description: text('description').notNull().default(''),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    deptIdx: index('internal_roles_dept_idx').on(table.departmentId),
+  })
+);
+
+export const hiringOpportunities = pgTable(
+  'hiring_opportunities',
+  {
+    id: serial('id').primaryKey(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    departmentId: integer('department_id'),
+    roleId: integer('role_id'),
+    skillsJson: text('skills_json').notNull().default('[]'),
+    responsibilities: text('responsibilities').notNull().default(''),
+    positionsTotal: integer('positions_total').notNull().default(1),
+    positionsFilled: integer('positions_filled').notNull().default(0),
+    workingHours: text('working_hours').notNull().default(''),
+    durationLabel: text('duration_label').notNull().default(''),
+    engagementType: text('engagement_type').notNull().default('internship'), // 'employment' | 'internship' | 'freelance' | 'project_contract'
+    paymentAmountInr: integer('payment_amount_inr').notNull().default(0),
+    paymentType: text('payment_type').notNull().default('fixed'), // 'fixed' | 'hourly' | 'milestone' | 'monthly'
+    paymentTerms: text('payment_terms').notNull().default(''),
+    eligibility: text('eligibility').notNull().default(''),
+    minAge: integer('min_age').notNull().default(18),
+    deadline: text('deadline').notNull().default(''),
+    status: text('status').notNull().default('draft'), // 'draft' | 'published' | 'closed'
+    createdByUid: text('created_by_uid').notNull().default('system'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    statusIdx: index('hiring_opportunities_status_idx').on(table.status),
+    deptIdx: index('hiring_opportunities_dept_idx').on(table.departmentId),
+  })
+);
+
+export const hiringApplications = pgTable(
+  'hiring_applications',
+  {
+    id: serial('id').primaryKey(),
+    opportunityId: integer('opportunity_id').notNull(),
+    studentUid: text('student_uid').notNull(),
+    studentName: text('student_name').notNull(),
+    studentEmail: text('student_email').notNull().default(''),
+    studentBranch: text('student_branch').notNull().default(''),
+    resumeUrl: text('resume_url').notNull().default(''),
+    portfolioUrl: text('portfolio_url').notNull().default(''),
+    skillsSummary: text('skills_summary').notNull().default(''),
+    coverNote: text('cover_note').notNull().default(''),
+    ageConfirmed: boolean('age_confirmed').notNull().default(false),
+    consentGiven: boolean('consent_given').notNull().default(false),
+    status: text('status').notNull().default('applied'), // 'applied' | 'under_review' | 'shortlisted' | 'interview' | 'selected' | 'rejected' | 'offer_accepted' | 'offer_declined'
+    reviewerUid: text('reviewer_uid').notNull().default(''),
+    reviewerNote: text('reviewer_note').notNull().default(''),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    oppStudentUq: uniqueIndex('hiring_applications_opp_student_uq').on(table.opportunityId, table.studentUid),
+    statusIdx: index('hiring_applications_status_idx').on(table.status),
+    studentIdx: index('hiring_applications_student_idx').on(table.studentUid),
+  })
+);
+
+export const interviews = pgTable(
+  'interviews',
+  {
+    id: serial('id').primaryKey(),
+    applicationId: integer('application_id').notNull(),
+    scheduledAt: text('scheduled_at').notNull(),
+    mode: text('mode').notNull().default('online'), // 'online' | 'in_person' | 'phone'
+    meetingLink: text('meeting_link').notNull().default(''),
+    interviewerUid: text('interviewer_uid').notNull().default(''),
+    interviewerName: text('interviewer_name').notNull().default(''),
+    notes: text('notes').notNull().default(''),
+    outcome: text('outcome').notNull().default('scheduled'), // 'scheduled' | 'completed' | 'passed' | 'hold' | 'rejected' | 'no_show'
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    appIdx: index('interviews_application_idx').on(table.applicationId),
+  })
+);
+
+export const hiringOffers = pgTable(
+  'hiring_offers',
+  {
+    id: serial('id').primaryKey(),
+    applicationId: integer('application_id').notNull(),
+    opportunityId: integer('opportunity_id').notNull(),
+    studentUid: text('student_uid').notNull(),
+    departmentId: integer('department_id'),
+    roleId: integer('role_id'),
+    customRoleTitle: text('custom_role_title').notNull().default(''),
+    reportingManagerUid: text('reporting_manager_uid').notNull().default(''),
+    engagementType: text('engagement_type').notNull().default('internship'),
+    compensationAmountInr: integer('compensation_amount_inr').notNull().default(0),
+    compensationType: text('compensation_type').notNull().default('fixed'),
+    workingHours: text('working_hours').notNull().default(''),
+    durationLabel: text('duration_label').notNull().default(''),
+    termsText: text('terms_text').notNull().default(''),
+    status: text('status').notNull().default('sent'), // 'sent' | 'accepted' | 'declined' | 'withdrawn'
+    issuedByUid: text('issued_by_uid').notNull().default('system'),
+    respondedAt: timestamp('responded_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    appIdx: index('hiring_offers_application_idx').on(table.applicationId),
+    studentIdx: index('hiring_offers_student_idx').on(table.studentUid),
+    statusIdx: index('hiring_offers_status_idx').on(table.status),
+  })
+);
+
+export const internalTeamMembers = pgTable(
+  'internal_team_members',
+  {
+    id: serial('id').primaryKey(),
+    userUid: text('user_uid').notNull().unique(),
+    displayName: text('display_name').notNull(),
+    departmentId: integer('department_id'),
+    roleId: integer('role_id'),
+    customRoleTitle: text('custom_role_title').notNull().default(''),
+    managerUid: text('manager_uid').notNull().default(''),
+    offerId: integer('offer_id'),
+    status: text('status').notNull().default('active'), // 'active' | 'inactive'
+    publicWorkConsent: boolean('public_work_consent').notNull().default(false),
+    bio: text('bio').notNull().default(''),
+    joinedAt: timestamp('joined_at').defaultNow().notNull(),
+    deactivatedAt: timestamp('deactivated_at'),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    statusIdx: index('internal_team_members_status_idx').on(table.status),
+    deptIdx: index('internal_team_members_dept_idx').on(table.departmentId),
+  })
+);
+
+export const workAssignments = pgTable(
+  'work_assignments',
+  {
+    id: serial('id').primaryKey(),
+    teamMemberId: integer('team_member_id').notNull(),
+    assigneeUid: text('assignee_uid').notNull(),
+    departmentId: integer('department_id'),
+    projectName: text('project_name').notNull().default('NAVARAS Operations'),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    deliverables: text('deliverables').notNull().default(''),
+    deadline: text('deadline').notNull().default(''),
+    paymentAmountInr: integer('payment_amount_inr').notNull().default(0),
+    paymentType: text('payment_type').notNull().default('fixed'),
+    priority: text('priority').notNull().default('normal'), // 'low' | 'normal' | 'high' | 'urgent'
+    status: text('status').notNull().default('assigned'), // 'assigned' | 'in_progress' | 'submitted' | 'revision_requested' | 'approved' | 'rejected'
+    createdByUid: text('created_by_uid').notNull().default('system'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    assigneeIdx: index('work_assignments_assignee_idx').on(table.assigneeUid, table.status),
+    memberIdx: index('work_assignments_member_idx').on(table.teamMemberId),
+  })
+);
+
+export const workSubmissions = pgTable(
+  'work_submissions',
+  {
+    id: serial('id').primaryKey(),
+    assignmentId: integer('assignment_id').notNull(),
+    submittedByUid: text('submitted_by_uid').notNull(),
+    summary: text('summary').notNull(),
+    deliverableUrl: text('deliverable_url').notNull().default(''),
+    attachmentsJson: text('attachments_json').notNull().default('[]'),
+    submittedAt: timestamp('submitted_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    assignmentIdx: index('work_submissions_assignment_idx').on(table.assignmentId, table.submittedAt),
+  })
+);
+
+export const workReviews = pgTable(
+  'work_reviews',
+  {
+    id: serial('id').primaryKey(),
+    assignmentId: integer('assignment_id').notNull(),
+    submissionId: integer('submission_id'),
+    reviewerUid: text('reviewer_uid').notNull(),
+    reviewerName: text('reviewer_name').notNull().default('Manager'),
+    decision: text('decision').notNull(), // 'approved' | 'revision_requested' | 'rejected'
+    feedback: text('feedback').notNull().default(''),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    assignmentIdx: index('work_reviews_assignment_idx').on(table.assignmentId, table.createdAt),
+  })
+);
+
+export const compensationAgreements = pgTable(
+  'compensation_agreements',
+  {
+    id: serial('id').primaryKey(),
+    teamMemberId: integer('team_member_id').notNull(),
+    userUid: text('user_uid').notNull(),
+    offerId: integer('offer_id'),
+    engagementType: text('engagement_type').notNull().default('internship'),
+    paymentType: text('payment_type').notNull().default('fixed'), // 'fixed' | 'hourly' | 'milestone' | 'monthly'
+    amountInr: integer('amount_inr').notNull().default(0),
+    currency: text('currency').notNull().default('INR'),
+    termsSummary: text('terms_summary').notNull().default(''),
+    status: text('status').notNull().default('active'), // 'active' | 'completed' | 'terminated'
+    approvedByUid: text('approved_by_uid').notNull().default('system'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    userIdx: index('compensation_agreements_user_idx').on(table.userUid),
+    memberIdx: index('compensation_agreements_member_idx').on(table.teamMemberId),
+  })
+);
+
+export const paymentRecords = pgTable(
+  'payment_records',
+  {
+    id: serial('id').primaryKey(),
+    agreementId: integer('agreement_id'),
+    assignmentId: integer('assignment_id'),
+    teamMemberId: integer('team_member_id').notNull(),
+    userUid: text('user_uid').notNull(),
+    periodLabel: text('period_label').notNull().default(''),
+    amountInr: integer('amount_inr').notNull().default(0),
+    paymentType: text('payment_type').notNull().default('fixed'),
+    status: text('status').notNull().default('pending_approval'), // 'not_due' | 'pending_approval' | 'approved' | 'processing' | 'paid' | 'failed' | 'cancelled'
+    // Safe non-sensitive reference label only — never store bank passwords, UPI PINs, or card credentials
+    paymentMethodLabel: text('payment_method_label').notNull().default(''),
+    transactionId: text('transaction_id').notNull().default(''),
+    paymentDate: text('payment_date').notNull().default(''),
+    approvedByUid: text('approved_by_uid').notNull().default(''),
+    approvedAt: timestamp('approved_at'),
+    processedByUid: text('processed_by_uid').notNull().default(''),
+    notes: text('notes').notNull().default(''),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    userIdx: index('payment_records_user_idx').on(table.userUid, table.createdAt),
+    statusIdx: index('payment_records_status_idx').on(table.status),
+  })
+);
+
+export const paymentReceipts = pgTable(
+  'payment_receipts',
+  {
+    id: serial('id').primaryKey(),
+    paymentRecordId: integer('payment_record_id').notNull(),
+    receiptCode: text('receipt_code').notNull().unique(),
+    receiptUrl: text('receipt_url').notNull().default(''),
+    issuedByUid: text('issued_by_uid').notNull().default('system'),
+    notes: text('notes').notNull().default(''),
+    issuedAt: timestamp('issued_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    paymentIdx: index('payment_receipts_payment_idx').on(table.paymentRecordId),
+  })
+);
+
+export const adminPermissions = pgTable('admin_permissions', {
+  userUid: text('user_uid').primaryKey(),
+  canManageHiring: boolean('can_manage_hiring').notNull().default(false),
+  canReviewApplications: boolean('can_review_applications').notNull().default(false),
+  canManageTeam: boolean('can_manage_team').notNull().default(false),
+  canAssignWork: boolean('can_assign_work').notNull().default(false),
+  canManagePayroll: boolean('can_manage_payroll').notNull().default(false),
+  canApprovePayments: boolean('can_approve_payments').notNull().default(false),
+  grantedByUid: text('granted_by_uid').notNull().default('system'),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const workforceAuditLogs = pgTable(
+  'workforce_audit_logs',
+  {
+    id: serial('id').primaryKey(),
+    action: text('action').notNull(),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id').notNull(),
+    summary: text('summary').notNull(),
+    actorUid: text('actor_uid').notNull(),
+    actorName: text('actor_name').notNull().default(''),
+    actorEmail: text('actor_email').notNull().default(''),
+    previousValue: text('previous_value').notNull().default(''),
+    nextValue: text('next_value').notNull().default(''),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    createdIdx: index('workforce_audit_logs_created_idx').on(table.createdAt),
+    entityIdx: index('workforce_audit_logs_entity_idx').on(table.entityType, table.entityId),
+  })
+);
+
+// ---- Earning Hub, Student Wallet Ledger & Configurable XP Rules / Levels ----
+
+export const earningOpportunities = pgTable(
+  'earning_opportunities',
+  {
+    id: serial('id').primaryKey(),
+    title: text('title').notNull(),
+    organizationName: text('organization_name').notNull().default('NAVARAS'),
+    category: text('category').notNull().default('freelance'), // 'freelance' | 'paid_internship' | 'internal_work' | 'sponsored_competition' | 'company_project' | 'approved_task_reward' | 'project_marketplace'
+    description: text('description').notNull().default(''),
+    rewardAmountInr: integer('reward_amount_inr').notNull(), // Strictly > 0 for genuine paid listings
+    rewardType: text('reward_type').notNull().default('fixed'), // 'fixed' | 'monthly' | 'milestone' | 'hourly' | 'prize_pool'
+    eligibility: text('eligibility').notNull().default(''),
+    responsibilities: text('responsibilities').notNull().default(''),
+    deadline: text('deadline').notNull().default(''),
+    termsConditions: text('terms_conditions').notNull().default(''),
+    applicationProcess: text('application_process').notNull().default('Apply directly via NAVARAS Earning Hub with portfolio/profile details.'),
+    paymentConditions: text('payment_conditions').notNull().default('Payable after verified deliverable approval and Finance confirmation.'),
+    applyUrl: text('apply_url').notNull().default(''),
+    skillsJson: text('skills_json').notNull().default('[]'),
+    isVerifiedPaid: boolean('is_verified_paid').notNull().default(true),
+    status: text('status').notNull().default('draft'), // 'draft' | 'published' | 'closed'
+    createdByUid: text('created_by_uid').notNull().default('system'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    statusIdx: index('earning_opportunities_status_idx').on(table.status),
+    categoryIdx: index('earning_opportunities_category_idx').on(table.category),
+  })
+);
+
+export const earningApplications = pgTable(
+  'earning_applications',
+  {
+    id: serial('id').primaryKey(),
+    opportunityId: integer('opportunity_id').notNull(),
+    studentUid: text('student_uid').notNull(),
+    studentName: text('student_name').notNull(),
+    studentEmail: text('student_email').notNull().default(''),
+    proposalNote: text('proposal_note').notNull().default(''),
+    portfolioUrl: text('portfolio_url').notNull().default(''),
+    termsAccepted: boolean('terms_accepted').notNull().default(false),
+    status: text('status').notNull().default('applied'), // 'applied' | 'under_review' | 'shortlisted' | 'selected' | 'rejected'
+    reviewerNote: text('reviewer_note').notNull().default(''),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    oppStudentUq: uniqueIndex('earning_applications_opp_student_uq').on(table.opportunityId, table.studentUid),
+    studentIdx: index('earning_applications_student_idx').on(table.studentUid),
+  })
+);
+
+export const walletTransactions = pgTable(
+  'wallet_transactions',
+  {
+    id: serial('id').primaryKey(),
+    userUid: text('user_uid').notNull(),
+    direction: text('direction').notNull().default('credit'), // 'credit' | 'debit' | 'adjustment'
+    amountInr: integer('amount_inr').notNull(),
+    status: text('status').notNull().default('pending_approval'), // 'not_due' | 'pending_approval' | 'approved' | 'processing' | 'paid' | 'failed' | 'cancelled'
+    sourceType: text('source_type').notNull().default('manual'), // 'payment_record' | 'earning_reward' | 'competition_prize' | 'admin_adjustment'
+    sourceId: text('source_id').notNull().default(''),
+    referenceCode: text('reference_code').notNull().default(''),
+    description: text('description').notNull(),
+    recordedByUid: text('recorded_by_uid').notNull().default('system'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    userIdx: index('wallet_transactions_user_idx').on(table.userUid, table.createdAt),
+    statusIdx: index('wallet_transactions_status_idx').on(table.status),
+  })
+);
+
+export const xpRules = pgTable('xp_rules', {
+  ruleKey: text('rule_key').primaryKey(), // 'daily_login' | 'complete_task' | 'finish_course' | 'upload_project' | 'complete_challenge' | 'competition_participation' | 'team_collaboration'
+  label: text('label').notNull(),
+  description: text('description').notNull().default(''),
+  xpValue: integer('xp_value').notNull().default(10),
+  dailyLimit: integer('daily_limit').notNull().default(1), // 0 = unlimited
+  requiresApproval: boolean('requires_approval').notNull().default(false),
+  isEnabled: boolean('is_enabled').notNull().default(true),
+  updatedByUid: text('updated_by_uid').notNull().default('system'),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const levelThresholds = pgTable('level_thresholds', {
+  levelNumber: integer('level_number').primaryKey(),
+  levelName: text('level_name').notNull(),
+  minXp: integer('min_xp').notNull(),
+  accentColor: text('accent_color').notNull().default('#06B6D4'),
+  badgeIcon: text('badge_icon').notNull().default('Sparkles'),
+  updatedByUid: text('updated_by_uid').notNull().default('system'),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
 

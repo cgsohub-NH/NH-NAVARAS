@@ -7,6 +7,7 @@ import {
   fetchUserApprovedProjectsByOwner,
 } from '../lib/campusModulesService';
 import { fetchVerifiedRankByUid } from '../lib/dailyMissionsClient';
+import { fetchPublicWorkProfile, type PublicWorkProfileDTO } from '../lib/workforceClient';
 import { RankProfileCard } from '../components/ranks/RankProfileCard';
 import { RankShowcaseGallery } from '../components/ranks/RankShowcaseGallery';
 import type { VerifiedStudentRankDTO } from '../lib/rankSystem';
@@ -23,6 +24,7 @@ export function PublicProfilePage({ uid, onBack, onSelectProject }: PublicProfil
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [verifiedRank, setVerifiedRank] = useState<VerifiedStudentRankDTO | null>(null);
+  const [workProfile, setWorkProfile] = useState<PublicWorkProfileDTO | null>(null);
   const [showMedals, setShowMedals] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -31,15 +33,17 @@ export function PublicProfilePage({ uid, onBack, onSelectProject }: PublicProfil
     (async () => {
       setLoading(true);
       try {
-        const [p, projs, vRank] = await Promise.all([
+        const [p, projs, vRank, wp] = await Promise.all([
           fetchPublicProfileById(uid),
           fetchUserApprovedProjectsByOwner(uid),
           fetchVerifiedRankByUid(uid),
+          fetchPublicWorkProfile(uid),
         ]);
         if (active) {
           setProfile(p);
           setProjects(projs);
           setVerifiedRank(vRank);
+          setWorkProfile(wp);
         }
       } finally {
         if (active) setLoading(false);
@@ -170,6 +174,42 @@ export function PublicProfilePage({ uid, onBack, onSelectProject }: PublicProfil
               <p className="text-sm text-[#080B16] dark:text-slate-200">
                 {profile.skills.join(' · ')}
               </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Privacy-Protected NAVARAS Internal Team Membership (Only when student consents) */}
+      {workProfile && (
+        <div className="rounded-2xl border border-cyan-500/30 bg-[#0B142B]/90 p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                NAVARAS Internal Team
+              </p>
+              <h2 className="text-lg font-bold text-white">
+                {workProfile.roleTitle}
+                {workProfile.departmentName ? ` · ${workProfile.departmentName}` : ''}
+              </h2>
+            </div>
+            <span className="text-xs font-semibold px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 capitalize">
+              {workProfile.status === 'active' ? 'Active Member' : 'Alumni'}
+            </span>
+          </div>
+          {workProfile.bio && <p className="text-sm text-slate-300">{workProfile.bio}</p>}
+          {workProfile.completedContributions.length > 0 && (
+            <div className="pt-2 border-t border-white/10">
+              <p className="text-xs font-semibold text-slate-400 mb-2">
+                Verified Completed Contributions ({workProfile.completedCount})
+              </p>
+              <div className="grid sm:grid-cols-2 gap-2">
+                {workProfile.completedContributions.map((item) => (
+                  <div key={item.id} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs">
+                    <p className="font-semibold text-white">{item.title}</p>
+                    <p className="text-slate-400">{item.projectName}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

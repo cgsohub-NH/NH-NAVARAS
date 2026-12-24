@@ -173,9 +173,9 @@ export function OpportunitiesPage({ onNavigate }: OpportunitiesPageProps) {
         {[
           { label: 'Internships', sub: 'Jobs & resume', route: '/career' as PageRoute },
           { label: 'Competitions', sub: 'Hackathons', route: '/competitions' as PageRoute },
-          { label: 'Mentorship', sub: 'Connect & guide', route: '/network' as PageRoute },
+          { label: 'Mentorship', sub: 'Verified mentors', route: '/mentors' as PageRoute },
           { label: 'Startup Ideas', sub: 'Ventures hub', route: '/ventures' as PageRoute },
-          { label: 'Skill Paths', sub: 'Skill-based opps', route: '/skills' as PageRoute },
+          { label: 'Skill Paths', sub: 'Roadmaps & tracks', route: '/learn' as PageRoute },
           { label: 'Challenges', sub: 'Daily missions', route: '/missions' as PageRoute },
           { label: 'Earning Hub', sub: 'Verified gigs', route: '/business' as PageRoute },
         ].map((item) => (
@@ -190,6 +190,10 @@ export function OpportunitiesPage({ onNavigate }: OpportunitiesPageProps) {
           </button>
         ))}
       </div>
+
+      <p className="text-xs text-slate-600 dark:text-slate-400 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-2.5">
+        Essential student features on NAVARAS remain free, and student personal data is never sold. NAVARAS does not guarantee jobs, internships, or earnings—always review organizer terms and deadlines before applying.
+      </p>
 
       {isSample && (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#101629] px-4 py-3 text-xs text-slate-600 dark:text-[#94A3B8]">

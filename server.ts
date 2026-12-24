@@ -36,6 +36,9 @@ import { businessRouter } from './src/routes/businessRoutes.ts';
 import { platformRouter } from './src/routes/platformRoutes.ts';
 import { ecosystemRouter } from './src/routes/ecosystemRoutes.ts';
 import { dailyMissionsRouter } from './src/routes/dailyMissionsRoutes.ts';
+import { mentorHubRouter } from './src/routes/mentorHubRoutes.ts';
+import { workforceRouter } from './src/routes/workforceRoutes.ts';
+import { ecosystemMasterRouter } from './src/routes/ecosystemMasterRoutes.ts';
 
 dotenv.config();
 
@@ -48,6 +51,9 @@ app.use('/api', businessRouter);
 app.use('/api', platformRouter);
 app.use('/api', ecosystemRouter);
 app.use('/api', dailyMissionsRouter);
+app.use('/api', mentorHubRouter);
+app.use('/api', workforceRouter);
+app.use('/api', ecosystemMasterRouter);
 
 // ---- Public Configuration Endpoints ----
 app.get('/api/health', (_req, res) => {
@@ -496,6 +502,18 @@ async function startServer() {
   const port = Number(process.env.PORT || 3000);
   const isProd = process.env.NODE_ENV === 'production';
 
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (req.path === '/manifest.webmanifest' || req.path === '/manifest.json') {
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    } else if (req.path === '/sw.js' || req.path === '/registerSW.js') {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    }
+    next();
+  });
+
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -533,8 +551,24 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('.webmanifest') || filePath.endsWith('manifest.json')) {
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          } else if (
+            filePath.endsWith('sw.js') ||
+            filePath.endsWith('registerSW.js') ||
+            filePath.endsWith('index.html')
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      })
+    );
     app.use((_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
