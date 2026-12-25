@@ -96,6 +96,16 @@ NAVARAS uses `vite-plugin-pwa` with:
 
 ---
 
+## Supabase Schema & Storage Migration
+
+Run `supabase/migrations/0001_navaras_full_schema.sql` in **Supabase Dashboard → SQL Editor** (safe and idempotent — preserves existing `profiles`, `ideas`, `idea_votes`, and `events` rows). It sets up:
+- Roles (`student`, `admin`, `college`) with privilege-escalation protection triggers
+- `activities_tasks`, `task_submissions` (server timestamps + `is_late` check), `projects`, `teams`, `team_members`, `achievements`, `certificates`, `notifications`, and `app_settings`
+- Strict Row Level Security (RLS) on every table
+- Storage buckets & policies (`profile-images`, `project-files`, private `task-submissions`)
+
+---
+
 ## Security & Git Checklist
 
 - `.gitignore` excludes `.env*` (except `.env.example`), `node_modules/`, `dist/`, `dev-dist/`, and `uploads/`.

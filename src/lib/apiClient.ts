@@ -57,6 +57,36 @@ export interface AnalyticsSummaryDTO {
   snapshots: Record<string, unknown>[];
 }
 
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+
+function getValidApiBaseUrl(value: string): string {
+  if (!value) return '';
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return value;
+    }
+  } catch {
+    // Ignore invalid non-URL values (e.g. mistakenly pasted API keys)
+  }
+  return '';
+}
+
+const API_BASE_URL = getValidApiBaseUrl(rawApiBase);
+
+if (rawApiBase && !API_BASE_URL && typeof console !== 'undefined') {
+  console.warn(
+    '[NAVARAS] VITE_API_BASE_URL is ignored because it is not a valid http(s) URL. ' +
+      'Leave it empty for same-origin hosting, or set it to your deployed Express backend URL (never a Supabase key).'
+  );
+}
+
+export function resolveApiUrl(path: string): string {
+  if (!API_BASE_URL) return path;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 export async function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
   await auth.authStateReady();
   const user = auth.currentUser;
@@ -67,7 +97,7 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
   if (typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  return fetch(input, { ...init, headers });
+  return fetch(resolveApiUrl(input), { ...init, headers });
 }
 
 async function readJson<T>(res: Response): Promise<T> {
@@ -79,7 +109,7 @@ async function readJson<T>(res: Response): Promise<T> {
 }
 
 export async function fetchAppearanceConfig(): Promise<AppearanceConfigDTO> {
-  const res = await fetch('/api/appearance');
+  const res = await fetch(resolveApiUrl('/api/appearance'));
   const data = await readJson<{ appearance: AppearanceConfigDTO }>(res);
   return data.appearance;
 }
@@ -94,7 +124,7 @@ export async function updateAppearanceConfig(patch: Partial<AppearanceConfigDTO>
 }
 
 export async function fetchRoleDefinitions(): Promise<RoleDefinitionDTO[]> {
-  const res = await fetch('/api/roles');
+  const res = await fetch(resolveApiUrl('/api/roles'));
   const data = await readJson<{ roles: RoleDefinitionDTO[] }>(res);
   return data.roles;
 }
@@ -112,7 +142,7 @@ export async function updateRolePermissions(
 }
 
 export async function fetchPublicRoleBadgeMap(): Promise<Record<string, NavarasRoleKey>> {
-  const res = await fetch('/api/users/roles');
+  const res = await fetch(resolveApiUrl('/api/users/roles'));
   const data = await readJson<{ roleMap: Record<string, NavarasRoleKey> }>(res);
   return data.roleMap;
 }
