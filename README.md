@@ -52,13 +52,29 @@ Best for running both the React frontend and Express/PostgreSQL `/api/*` backend
 - **Required environment variables:** `NODE_ENV=production`, `APP_URL`, `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`, and optional `GEMINI_API_KEY`
 - HTTPS/SSL is provided automatically by the host.
 
-### Option 2 (Cloudflare Pages Free Tier for Frontend + Separate Node Backend)
-Use this only if you deploy the Express backend (`server.ts`) to a persistent Node host (e.g., Render, Railway, Fly.io, Cloud Run) and host the static frontend on Cloudflare Pages:
-- Connect your GitHub repository to **Cloudflare Pages** (Free Plan).
-- **Build command:** `npm run build`
-- **Build output directory:** `dist`
-- **Config files already included:** `wrangler.toml`, `public/_redirects` (SPA routing), `public/_headers` (security headers + `application/manifest+json` + `no-cache` for `sw.js` and `manifest.webmanifest`).
-- Set environment variables in Cloudflare Pages (`VITE_API_BASE_URL` pointing to your backend origin, plus optional `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
+### Option 2 (Vercel Hosting for Frontend + Separate Node Backend)
+`vercel.json` is included with Vite build settings (`npm run build` → `dist`), SPA route rewrites, security headers, and PWA manifest/service worker headers (`application/manifest+json`, `Service-Worker-Allowed: /`, `no-cache`).
+- Connect your GitHub repository in **Vercel** → **Add New Project**.
+- Framework Preset: **Vite** | Build Command: `npm run build` | Output Directory: `dist` | Root Directory: `./`
+- Because `server.ts` + PostgreSQL + local file uploads require a persistent Node server, deploy `server.ts` separately (e.g., Cloud Run, Render, Railway, Fly.io) and add this rewrite at the **top** of `vercel.json` `rewrites`:
+  ```json
+  { "source": "/api/(.*)", "destination": "https://YOUR_BACKEND_ORIGIN/api/$1" }
+  ```
+- Configure **public** Supabase variables in Vercel only if using optional Supabase features: `VITE_SUPABASE_URL` and **either** `VITE_SUPABASE_ANON_KEY` **or** `VITE_SUPABASE_PUBLISHABLE_KEY` (never `sb_secret_*` or `service_role`).
+
+### Option 3 (Cloudflare Workers Static Assets / Pages for Frontend + Separate Node Backend)
+`wrangler.toml` is configured for Cloudflare Workers Static Assets (`name = "nh-navaras"`, `directory = "./dist"`, `not_found_handling = "single-page-application"`):
+- Connect your GitHub repository to **Cloudflare Workers & Pages** → **`nh-navaras`**.
+- **Build command:** `bun run build` (or `npm run build`)
+- **Deploy command (Workers Builds):** `npx wrangler deploy`
+- **Config files included:** `wrangler.toml` and `public/_headers` (security headers + `application/manifest+json` + `Service-Worker-Allowed: /` + `no-cache` for `sw.js` and `manifest.webmanifest`).
+- Note: Do **not** add `/* /index.html 200` to `_redirects` when using `not_found_handling = "single-page-application"`, as Cloudflare Workers rejects self-referencing wildcard rules as an infinite loop.
+- Set frontend environment variables in Cloudflare (`VITE_API_BASE_URL` pointing to your deployed Express backend origin, plus optional `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY`).
+
+### Google AdSense Readiness Pages
+Standalone public pages are ready for future review:
+- `/about` (`About Us`), `/contact` (`Contact Us`), `/privacy` (`Privacy Policy`), `/terms` (`Terms and Conditions`), plus `/robots.txt`.
+- No fake ads are inserted, and no ads are shown in login, registration, payment, or submission flows.
 
 ---
 

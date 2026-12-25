@@ -40,6 +40,7 @@ export function PWAInstallButton({
   const [guideOpen, setGuideOpen] = useState(false);
   const [selectedTab, setSelectedTab] = useState<PWAPlatform>(platform);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [installing, setInstalling] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
@@ -67,22 +68,28 @@ export function PWAInstallButton({
   };
 
   const handleNativeInstall = async () => {
+    if (installing) return;
+    setInstalling(true);
     setFeedback(null);
-    const result = await promptInstall();
-    if (result === 'accepted') {
-      setGuideOpen(false);
-      return;
+    try {
+      const result = await promptInstall();
+      if (result === 'accepted') {
+        setGuideOpen(false);
+        return;
+      }
+      if (result === 'dismissed') {
+        setFeedback('Install prompt was cancelled. You can install anytime from this menu.');
+        return;
+      }
+      setFeedback('Your browser did not provide an automatic install prompt. Follow the steps below.');
+      setGuideOpen(true);
+    } finally {
+      setInstalling(false);
     }
-    if (result === 'dismissed') {
-      setFeedback('Install prompt was cancelled. You can install anytime from this menu.');
-      return;
-    }
-    setFeedback('Your browser did not provide an automatic install prompt. Follow the steps below.');
-    setGuideOpen(true);
   };
 
   const handleTriggerClick = async () => {
-    if (isInstalled) {
+    if (isInstalled || installing) {
       return;
     }
     if (isInstallable) {
@@ -125,11 +132,12 @@ export function PWAInstallButton({
       <button
         type="button"
         onClick={handleTriggerClick}
-        className={buttonClasses}
+        disabled={installing}
+        className={`${buttonClasses} disabled:opacity-60`}
         aria-label="Install NAVARAS App"
       >
         <Download className="w-4 h-4 shrink-0" />
-        <span>Install App</span>
+        <span>{installing ? 'Opening…' : 'Install App'}</span>
       </button>
 
       <AnimatePresence>
@@ -194,10 +202,11 @@ export function PWAInstallButton({
                 <button
                   type="button"
                   onClick={handleNativeInstall}
-                  className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FF9933] to-[#FF7A18] px-4 py-3 text-sm font-bold text-[#080B16] shadow-lg shadow-[#FF9933]/20 hover:brightness-105 active:scale-[0.99] transition"
+                  disabled={installing}
+                  className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FF9933] to-[#FF7A18] px-4 py-3 text-sm font-bold text-[#080B16] shadow-lg shadow-[#FF9933]/20 hover:brightness-105 active:scale-[0.99] transition disabled:opacity-60"
                 >
                   <Download className="w-4 h-4 shrink-0" />
-                  <span>Install NAVARAS Now</span>
+                  <span>{installing ? 'Opening Install Prompt…' : 'Install NAVARAS Now'}</span>
                 </button>
               )}
 
@@ -381,7 +390,7 @@ export function PWAInstallButton({
 
               <div className="mt-5 flex items-center justify-between gap-3 pt-4 border-t border-white/10">
                 <p className="text-[11px] text-slate-400 leading-snug">
-                  No app store download needed. Uses your existing NAVARAS account.
+                  Installs as a Progressive Web App — no APK or app store needed. Uses your existing NAVARAS account.
                 </p>
                 <button
                   type="button"

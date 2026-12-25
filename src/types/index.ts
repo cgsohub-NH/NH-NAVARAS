@@ -30,7 +30,9 @@ export type PageRoute =
   | '/plans'
   | '/missions'
   | '/mentors'
-  | '/earning';
+  | '/earning'
+  | '/privacy'
+  | '/terms';
 
 export type EventCategory =
   | 'Hackathons'

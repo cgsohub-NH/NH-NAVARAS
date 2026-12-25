@@ -1,4 +1,4 @@
-# Global security headers for Cloudflare Pages
+# Global security headers for Cloudflare Workers & Pages
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
@@ -16,6 +16,7 @@
 /offline.html
   Cache-Control: no-cache
 /sw.js
+  Service-Worker-Allowed: /
   Cache-Control: no-cache, no-store, must-revalidate
 /registerSW.js
   Cache-Control: no-cache, no-store, must-revalidate

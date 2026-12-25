@@ -45,6 +45,8 @@ import { CompetitionsPage } from './pages/CompetitionsPage';
 import { PlansPage } from './pages/PlansPage';
 import { MentorsPage } from './pages/MentorsPage';
 import { EarningHubPage } from './pages/EarningHubPage';
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
+import { TermsPage } from './pages/TermsPage';
 import { DEFAULT_SITE_STATS } from './lib/constants';
 import {
   createProject,
@@ -92,6 +94,8 @@ const VALID_ROUTES: PageRoute[] = [
   '/plans',
   '/mentors',
   '/earning',
+  '/privacy',
+  '/terms',
 ];
 
 function parseLocation(): {
@@ -148,6 +152,8 @@ const ROUTE_TITLES: Record<PageRoute, string> = {
   '/plans': 'Plans & Memberships | NAVARAS',
   '/mentors': 'Mentor Hub | NAVARAS – Campus Innovators',
   '/earning': 'Earning Hub – Verified Paid Opportunities | NAVARAS',
+  '/privacy': 'Privacy Policy | NAVARAS – Campus Innovators',
+  '/terms': 'Terms and Conditions | NAVARAS – Campus Innovators',
 };
 
 function AppContent() {
@@ -417,6 +423,8 @@ function AppContent() {
           )}
           {route === '/team' && <TeamPage team={team} isSample={teamSample} />}
           {route === '/contact' && <ContactPage stats={stats} />}
+          {route === '/privacy' && <PrivacyPolicyPage onNavigate={navigate} />}
+          {route === '/terms' && <TermsPage onNavigate={navigate} />}
           {route === '/auth' && <AuthPage onNavigate={navigate} />}
           {route === '/dashboard' && (
             <StudentDashboard

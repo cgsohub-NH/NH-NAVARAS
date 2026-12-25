@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   ArrowUp,
   Github,
@@ -7,7 +6,6 @@ import {
   Linkedin,
   Mail,
   MapPin,
-  X,
   Youtube,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
@@ -41,7 +39,6 @@ function WhatsAppIcon({ className = 'w-4 h-4' }: { className?: string }) {
 }
 
 export function Footer({ onNavigate, stats }: FooterProps) {
-  const [legalDoc, setLegalDoc] = useState<'privacy' | 'terms' | null>(null);
   useAppearance();
 
   const githubHref = safeUrl(stats.githubUrl) || 'https://github.com';
@@ -217,14 +214,13 @@ export function Footer({ onNavigate, stats }: FooterProps) {
             </ul>
 
             <div className="pt-3 flex flex-wrap items-center gap-2.5">
-              <a
-                href={WHATSAPP_URL}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => onNavigate('/contact')}
                 className="btn-primary rounded-full px-5 py-2 text-xs"
               >
                 Contact Us
-              </a>
+              </button>
               <button
                 onClick={scrollToTop}
                 className="btn-secondary rounded-full px-4 py-2 text-xs"
@@ -241,10 +237,10 @@ export function Footer({ onNavigate, stats }: FooterProps) {
         <div className="mt-14 pt-6 border-t border-white/12 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <p>© {new Date().getFullYear()} NAVARAS – Campus Innovators. All rights reserved.</p>
           <div className="flex items-center gap-6">
-            <button onClick={() => setLegalDoc('privacy')} className="hover:text-white transition-colors">
+            <button onClick={() => onNavigate('/privacy')} className="hover:text-white transition-colors">
               Privacy Policy
             </button>
-            <button onClick={() => setLegalDoc('terms')} className="hover:text-white transition-colors">
+            <button onClick={() => onNavigate('/terms')} className="hover:text-white transition-colors">
               Terms and Conditions
             </button>
             <button onClick={() => onNavigate('/verify')} className="hover:text-[#FF9933] transition-colors">
@@ -253,46 +249,6 @@ export function Footer({ onNavigate, stats }: FooterProps) {
           </div>
         </div>
       </div>
-
-      {legalDoc && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 navaras-glass"
-          onClick={() => setLegalDoc(null)}
-        >
-          <div
-            className="max-w-lg w-full rounded-2xl border border-slate-700 bg-[#0D1326] p-6 sm:p-8 shadow-2xl text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-white">
-                {legalDoc === 'privacy' ? 'Privacy Policy' : 'Terms and Conditions'}
-              </h3>
-              <button
-                onClick={() => setLegalDoc(null)}
-                className="btn-icon !bg-white/10 !border-white/20 !text-slate-200"
-                aria-label="Close modal"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="text-sm text-slate-300 space-y-3 leading-relaxed">
-              {legalDoc === 'privacy' ? (
-                <>
-                  <p>NAVARAS stores only information required to manage your campus innovator profile, event registrations, and project submissions.</p>
-                  <p>Private contact details such as your email address and phone number are stored in an isolated private record accessible only to you and verified platform administrators.</p>
-                  <p>You can toggle public directory visibility anytime from your Student Dashboard settings.</p>
-                </>
-              ) : (
-                <>
-                  <p>Members agree to collaborate respectfully, submit original student work, and credit all team members accurately when publishing projects.</p>
-                  <p>Submitted projects undergo moderation before appearing publicly in the showcase. Administrators reserve the right to remove harmful or plagiarized content.</p>
-                  <p>Event capacities are managed on a first-registered basis; please cancel early if your schedule changes.</p>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </footer>
   );
 }

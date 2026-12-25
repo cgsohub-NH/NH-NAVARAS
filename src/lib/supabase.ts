@@ -54,16 +54,22 @@ function looksLikePrivateServerKey(value: string): boolean {
 }
 
 const hasUnsafeKey = looksLikePrivateServerKey(rawClientKey);
+const hasValidUrl = isValidSupabaseUrl(rawUrl);
 
 if (hasUnsafeKey && typeof console !== 'undefined') {
-  console.error(
-    '[NAVARAS Security] Refusing to initialize Supabase browser client with a private server/service_role key. ' +
-      'Use only your public anon key (VITE_SUPABASE_ANON_KEY) or publishable key (VITE_SUPABASE_PUBLISHABLE_KEY) in frontend env vars.'
+  console.warn(
+    '[NAVARAS Security] Supabase browser client disabled because a private secret/service_role key (sb_secret_* or service_role JWT) was detected in a frontend VITE_ variable. ' +
+      'Remove it from VITE_SUPABASE_ANON_KEY / VITE_SUPABASE_PUBLISHABLE_KEY, rotate the secret key in Supabase, and use only your public sb_publishable_* or anon key.'
+  );
+} else if (rawUrl && !hasValidUrl && typeof console !== 'undefined') {
+  console.warn(
+    '[NAVARAS] VITE_SUPABASE_URL must be your Supabase Project URL (e.g. https://<project-ref>.supabase.co), not an API key. ' +
+      'Continuing on the primary Firebase Auth + Express/PostgreSQL backend.'
   );
 }
 
 export const isSupabaseConfigured =
-  isValidSupabaseUrl(rawUrl) && !isPlaceholderKey(rawClientKey) && !hasUnsafeKey;
+  hasValidUrl && !isPlaceholderKey(rawClientKey) && !hasUnsafeKey;
 
 export const supabaseConfigStatus: 'configured' | 'missing' | 'unsafe_key' = hasUnsafeKey
   ? 'unsafe_key'
@@ -71,7 +77,7 @@ export const supabaseConfigStatus: 'configured' | 'missing' | 'unsafe_key' = has
     ? 'configured'
     : 'missing';
 
-if (!isSupabaseConfigured && !hasUnsafeKey && typeof console !== 'undefined') {
+if (!isSupabaseConfigured && !hasUnsafeKey && !rawUrl && typeof console !== 'undefined') {
   console.warn(
     '[NAVARAS] Supabase credentials (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY or VITE_SUPABASE_PUBLISHABLE_KEY) are not configured. ' +
       'Using the primary Firebase Auth + Express/PostgreSQL backend without crashing.'

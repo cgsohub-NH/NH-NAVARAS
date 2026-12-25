@@ -508,7 +508,8 @@ async function startServer() {
     if (req.path === '/manifest.webmanifest' || req.path === '/manifest.json') {
       res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    } else if (req.path === '/sw.js' || req.path === '/registerSW.js') {
+    } else if (req.path === '/sw.js' || req.path === '/dev-sw.js' || req.path === '/registerSW.js') {
+      res.setHeader('Service-Worker-Allowed', '/');
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     }
     next();
