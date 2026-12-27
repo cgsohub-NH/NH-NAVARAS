@@ -57,7 +57,7 @@ import { RankMedalCrest } from '../ranks/RankMedalCrest';
 import { RankUpRevealModal } from '../ranks/RankUpRevealModal';
 import { LiveCountdown } from './LiveCountdown';
 import { TaskSubmissionModal } from './TaskSubmissionModal';
-import { formatIstDateTime } from '../../lib/taskScheduling';
+import { TASK_CADENCE_LABEL_MAP, formatIstDateTime } from '../../lib/taskScheduling';
 import type { PageRoute } from '../../types';
 
 type HubTab = 'missions' | 'weekly' | 'streak' | 'leaderboard' | 'performance' | 'notifications';
@@ -212,15 +212,18 @@ export function DailyMissionsHub({ onNavigate }: DailyMissionsHubProps) {
       const subStatus = t.mySubmission?.status;
       if (scopeFilter === 'personalized' && !t.isPersonalized) return false;
       if (scopeFilter === 'common' && t.targetScope !== 'all') return false;
-      if (taskStatusFilter === 'today' && !(t.startDate === todayKey || t.isTodaySpecial || t.scheduleMode === 'daily')) return false;
+      if (taskStatusFilter === 'today') {
+        const isToday = t.startDate === todayKey || t.isTodaySpecial || (t.scheduleMode === 'daily' && t.windowState === 'active');
+        if (!isToday || t.windowState === 'completed' || t.windowState === 'expired' || t.windowState === 'archived') return false;
+      }
       if (taskStatusFilter === 'upcoming' && t.windowState !== 'scheduled') return false;
       if (taskStatusFilter === 'active' && !(t.windowState === 'active' || t.windowState === 'late_window')) return false;
       if (taskStatusFilter === 'submitted' && subStatus !== 'submitted') return false;
-      if (taskStatusFilter === 'completed' && subStatus !== 'approved') return false;
+      if (taskStatusFilter === 'completed' && !(subStatus === 'approved' || t.windowState === 'completed')) return false;
       if (taskStatusFilter === 'expired' && t.windowState !== 'expired') return false;
       if (categoryFilter !== 'All' && t.category !== categoryFilter) return false;
       if (difficultyFilter !== 'All' && t.difficulty !== difficultyFilter) return false;
-      if (q && !`${t.title} ${t.description} ${t.category} ${t.targetBranches.join(' ')}`.toLowerCase().includes(q)) return false;
+      if (q && !`${t.title} ${t.description} ${t.category} ${t.rewardBadge || ''} ${t.targetBranches.join(' ')}`.toLowerCase().includes(q)) return false;
       return true;
     });
   }, [catalog?.tasks, catalog?.todayKey, scopeFilter, taskStatusFilter, categoryFilter, difficultyFilter, searchQuery]);
@@ -609,21 +612,31 @@ export function DailyMissionsHub({ onNavigate }: DailyMissionsHubProps) {
             </div>
           ) : filteredTasks.length === 0 ? (
             <div className="mission-glass-card rounded-2xl p-12 text-center space-y-3">
-              <p className="text-base font-semibold text-white">No missions match these filters</p>
-              <p className="text-sm text-slate-400">Clear your category or branch filter to explore all active challenges.</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setScopeFilter('all');
-                  setTaskStatusFilter('all');
-                  setCategoryFilter('All');
-                  setDifficultyFilter('All');
-                  setSearchQuery('');
-                }}
-                className="btn-secondary px-5 py-2 text-xs"
-              >
-                Reset Filters
-              </button>
+              <p className="text-base font-semibold text-white">
+                {(catalog?.tasks.length || 0) === 0
+                  ? 'No published challenges yet'
+                  : 'No missions match these filters'}
+              </p>
+              <p className="text-sm text-slate-400">
+                {(catalog?.tasks.length || 0) === 0
+                  ? 'Challenges published by the NAVARAS Admin team will appear here automatically.'
+                  : 'Clear your category or branch filter to explore all active challenges.'}
+              </p>
+              {(catalog?.tasks.length || 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScopeFilter('all');
+                    setTaskStatusFilter('all');
+                    setCategoryFilter('All');
+                    setDifficultyFilter('All');
+                    setSearchQuery('');
+                  }}
+                  className="btn-secondary px-5 py-2 text-xs"
+                >
+                  Reset Filters
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -680,13 +693,18 @@ export function DailyMissionsHub({ onNavigate }: DailyMissionsHubProps) {
                             <span>{task.targetYears.join(', ')}</span>
                           </>
                         )}
-                        {task.scheduleMode !== 'once' && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="capitalize text-emerald-400">{task.scheduleMode}</span>
-                          </>
-                        )}
+                        <span aria-hidden="true">·</span>
+                        <span className="text-emerald-400 font-medium">
+                          {TASK_CADENCE_LABEL_MAP[task.taskType] || (task.scheduleMode === 'weekly' ? 'Weekly Championship' : task.scheduleMode === 'emergency' ? 'Event Sprint' : 'Daily')}
+                        </span>
                       </div>
+
+                      {task.rewardBadge && (
+                        <div className="inline-flex items-center gap-1.5 text-[11px] text-amber-200 bg-amber-500/10 border border-amber-400/25 rounded-lg px-2.5 py-1">
+                          <Award className="w-3.5 h-3.5 text-[#FF9933] shrink-0" />
+                          <span className="truncate">{task.rewardBadge}</span>
+                        </div>
+                      )}
 
                       <div className="rounded-xl border border-white/[0.08] bg-[#060A18]/65 px-3 py-2 space-y-1 text-[11px] text-slate-400">
                         <div className="flex items-center justify-between gap-2">
@@ -717,6 +735,10 @@ export function DailyMissionsHub({ onNavigate }: DailyMissionsHubProps) {
                           </span>
                         ) : subStatus === 'rejected' ? (
                           <span className="text-rose-400">Needs Revision</span>
+                        ) : task.windowState === 'completed' ? (
+                          <span className="text-emerald-400 inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Challenge Completed
+                          </span>
                         ) : task.windowState === 'expired' ? (
                           <span className="text-rose-400">Expired</span>
                         ) : task.windowState === 'scheduled' ? (
@@ -733,7 +755,7 @@ export function DailyMissionsHub({ onNavigate }: DailyMissionsHubProps) {
                         disabled={startingId === task.id || task.windowState === 'scheduled'}
                         onClick={() => handleStartAndOpen(task)}
                         className={
-                          subStatus === 'approved' || subStatus === 'submitted' || task.windowState === 'expired'
+                          subStatus === 'approved' || subStatus === 'submitted' || task.windowState === 'expired' || task.windowState === 'completed'
                             ? 'btn-secondary px-4 py-1.5 text-xs'
                             : subStatus === 'rejected' || task.windowState === 'late_window'
                             ? 'btn-accent px-4 py-1.5 text-xs'
@@ -746,6 +768,8 @@ export function DailyMissionsHub({ onNavigate }: DailyMissionsHubProps) {
                           ? 'View Result'
                           : subStatus === 'submitted'
                           ? 'View Receipt'
+                          : task.windowState === 'completed'
+                          ? 'View Result'
                           : task.windowState === 'expired'
                           ? 'View Details'
                           : task.windowState === 'scheduled'

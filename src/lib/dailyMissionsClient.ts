@@ -88,6 +88,7 @@ export interface DailyTaskDTO {
   difficulty: MissionDifficulty;
   xpReward: number;
   starReward: number;
+  rewardBadge?: string;
   maxAttempts: number;
   taskType: 'daily' | 'weekly' | 'special';
   scheduleMode: ScheduleMode;
@@ -113,7 +114,7 @@ export interface DailyTaskDTO {
   lateDeadlineAtIso: string | null;
   allowLateSubmission: boolean;
   lateGraceMinutes: number;
-  lifecycleStatus: 'draft' | 'scheduled' | 'published' | 'paused' | 'expired';
+  lifecycleStatus: 'draft' | 'scheduled' | 'published' | 'completed' | 'expired' | 'paused' | 'archived';
   windowState: TaskWindowState;
   secondsUntilStart: number;
   secondsUntilDeadline: number;
@@ -370,6 +371,10 @@ export interface AdminMissionsOverviewDTO {
     totalTasks: number;
     activeTasks: number;
     scheduledTasks: number;
+    draftTasks?: number;
+    completedTasks?: number;
+    expiredTasks?: number;
+    archivedTasks?: number;
     pendingReview: number;
     approved: number;
     rejected: number;
@@ -434,6 +439,7 @@ export interface TaskUpsertPayload {
   difficulty: MissionDifficulty;
   xpReward: number;
   starReward: number;
+  rewardBadge?: string;
   maxAttempts: number;
   taskType: 'daily' | 'weekly' | 'special';
   scheduleMode: ScheduleMode;
@@ -455,7 +461,7 @@ export interface TaskUpsertPayload {
   deadlineTimeIst: string;
   allowLateSubmission: boolean;
   lateGraceMinutes: number;
-  lifecycleStatus: 'draft' | 'scheduled' | 'published' | 'paused';
+  lifecycleStatus: 'draft' | 'scheduled' | 'published' | 'completed' | 'expired' | 'paused' | 'archived';
   isActive: boolean;
   isFeatured: boolean;
   notifyStudents: boolean;
@@ -682,7 +688,10 @@ export async function duplicateDailyTaskApi(id: number): Promise<DailyTaskDTO> {
   return data.task;
 }
 
-export async function setDailyTaskStatusApi(id: number, status: 'draft' | 'scheduled' | 'published' | 'paused'): Promise<DailyTaskDTO> {
+export async function setDailyTaskStatusApi(
+  id: number,
+  status: 'draft' | 'scheduled' | 'published' | 'completed' | 'expired' | 'paused' | 'archived'
+): Promise<DailyTaskDTO> {
   const res = await authFetch(`/api/missions/admin/tasks/${id}/status`, {
     method: 'POST',
     body: JSON.stringify({ status }),
@@ -712,6 +721,27 @@ export async function reviewMissionSubmissionApi(
   const res = await authFetch(`/api/missions/admin/submissions/${subId}/review`, {
     method: 'POST',
     body: JSON.stringify({ decision, feedback, marksAwarded }),
+  });
+  return readJson(res);
+}
+
+export async function overrideMissionSubmissionStatusApi(
+  subId: number,
+  payload: {
+    status: 'pending' | 'submitted' | 'approved' | 'rejected';
+    feedback?: string;
+    marksAwarded?: number | null;
+  }
+): Promise<{
+  ok: boolean;
+  status: string;
+  xpAwarded: number;
+  starsAwarded: number;
+  marksAwarded: number | null;
+}> {
+  const res = await authFetch(`/api/missions/admin/submissions/${subId}/override`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
   });
   return readJson(res);
 }

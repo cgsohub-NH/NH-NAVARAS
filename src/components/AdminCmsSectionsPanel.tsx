@@ -7,6 +7,8 @@ import {
   Lock,
   Plus,
   Save,
+  ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   Unlock,
   X,
@@ -18,6 +20,12 @@ import {
   setCmsSectionVisibility,
   upsertCmsSection,
 } from '../lib/firestoreService';
+import {
+  updateDashboardFeatureFlags,
+  type DashboardFeatureFlagsDTO,
+} from '../lib/apiClient';
+import { useAppearance } from '../contexts/AppearanceContext';
+import { StudentMasterOverviewWidget } from './earning/StudentMasterOverviewWidget';
 import type { CmsSectionConfig } from '../types';
 
 interface AdminCmsSectionsPanelProps {
@@ -96,12 +104,29 @@ export function AdminCmsSectionsPanel({
   onChanged,
   onToast,
 }: AdminCmsSectionsPanelProps) {
+  const { featureFlags, refreshFeatureFlags } = useAppearance();
   const [sections, setSections] = useState<CmsSectionConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingFlag, setSavingFlag] = useState(false);
+  const [showAdminPreview, setShowAdminPreview] = useState(false);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [form, setForm] = useState<Omit<CmsSectionConfig, 'updatedAt' | 'updatedBy'>>(EMPTY_FORM);
+
+  const handleFlagUpdate = async (patch: Partial<DashboardFeatureFlagsDTO>, label: string) => {
+    if (!canManage || savingFlag) return;
+    setSavingFlag(true);
+    try {
+      await updateDashboardFeatureFlags(patch);
+      await refreshFeatureFlags();
+      onToast(label, 'success');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to update feature flags.', 'error');
+    } finally {
+      setSavingFlag(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -230,6 +255,162 @@ export function AdminCmsSectionsPanel({
           <span className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300">
             Admin access required to edit CMS sections
           </span>
+        )}
+      </div>
+
+      {/* Student Dashboard Feature Flags (Server-Enforced, Default: OFF) */}
+      <div className="rounded-2xl border border-cyan-500/25 bg-[#0C1224] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h3 className="text-base font-semibold text-white flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4 text-[#FF9933]" />
+              Student Dashboard Feature Flags
+            </h3>
+            <p className="text-xs text-slate-400 mt-1 max-w-2xl">
+              Control student visibility for Level/XP, Earnings &amp; Wallet, and Recommended Opportunities / Earning Hub. All three default to <span className="font-semibold text-slate-200">OFF</span> and are enforced server-side (HTTP 403 for students when disabled).
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAdminPreview((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#080B16] hover:border-cyan-400/60 px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors"
+            >
+              {showAdminPreview ? <EyeOff className="w-3.5 h-3.5 text-cyan-300" /> : <Eye className="w-3.5 h-3.5 text-cyan-300" />}
+              {showAdminPreview ? 'Hide Admin Preview' : 'Preview Sections'}
+            </button>
+            {canManage && (
+              <>
+                <button
+                  type="button"
+                  disabled={savingFlag}
+                  onClick={() =>
+                    handleFlagUpdate(
+                      {
+                        showLevelXpCard: true,
+                        showEarningsWalletCard: true,
+                        showRecommendedOpportunities: true,
+                      },
+                      'All three student dashboard modules turned ON.'
+                    )
+                  }
+                  className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1.5 text-xs font-semibold text-emerald-200 disabled:opacity-50 transition-colors"
+                >
+                  Enable All
+                </button>
+                <button
+                  type="button"
+                  disabled={savingFlag}
+                  onClick={() =>
+                    handleFlagUpdate(
+                      {
+                        showLevelXpCard: false,
+                        showEarningsWalletCard: false,
+                        showRecommendedOpportunities: false,
+                      },
+                      'All three student dashboard modules turned OFF.'
+                    )
+                  }
+                  className="rounded-lg border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 px-3 py-1.5 text-xs font-semibold text-rose-200 disabled:opacity-50 transition-colors"
+                >
+                  Disable All
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {(
+            [
+              {
+                key: 'showLevelXpCard' as const,
+                title: 'Current Level & Daily XP Card',
+                desc: 'Level progress bar (x / 6), XP total, Daily XP claim button, and /api/xp/* endpoints.',
+                enabled: featureFlags.showLevelXpCard,
+              },
+              {
+                key: 'showEarningsWalletCard' as const,
+                title: 'Earnings & Wallet Card',
+                desc: 'Total Earned, Wallet Balance card, Wallet & Payments tab, and /api/wallet/summary.',
+                enabled: featureFlags.showEarningsWalletCard,
+              },
+              {
+                key: 'showRecommendedOpportunities' as const,
+                title: 'Recommended Opportunities & Earning Hub',
+                desc: 'Opportunities grid, Open Earning Hub link, /earning route, and /api/earning/* endpoints.',
+                enabled: featureFlags.showRecommendedOpportunities,
+              },
+            ]
+          ).map((flag) => (
+            <div
+              key={flag.key}
+              className="rounded-xl border border-slate-800 bg-[#080B16] p-4 flex flex-col justify-between gap-4"
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold text-white">{flag.title}</h4>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                      flag.enabled
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                        : 'bg-slate-800 text-slate-400 border border-slate-700'
+                    }`}
+                  >
+                    {flag.enabled ? 'ON' : 'OFF'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">{flag.desc}</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={flag.enabled}
+                disabled={!canManage || savingFlag}
+                onClick={() =>
+                  handleFlagUpdate(
+                    { [flag.key]: !flag.enabled },
+                    `${flag.title} turned ${!flag.enabled ? 'ON' : 'OFF'} for students.`
+                  )
+                }
+                className={`inline-flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  flag.enabled
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
+                    : 'border-slate-700 bg-slate-900/70 text-slate-300 hover:border-[#FF9933]/60'
+                }`}
+              >
+                <span>{flag.enabled ? 'Visible to students' : 'Hidden from students'}</span>
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                    flag.enabled ? 'bg-emerald-500' : 'bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                      flag.enabled ? 'translate-x-4' : 'translate-x-1'
+                    }`}
+                  />
+                </span>
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {showAdminPreview && (
+          <div className="pt-4 border-t border-slate-800 space-y-3">
+            <p className="text-[11px] font-semibold text-amber-300 flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Admin-Only Live Preview (visible here even while flags are OFF for students)
+            </p>
+            <StudentMasterOverviewWidget
+              showLevelXp
+              showEarningsWallet
+              showRecommendedOpportunities
+              onNavigate={() => onToast('Navigation disabled inside Admin preview.', 'info')}
+              onOpenWallet={() => onToast('Wallet navigation disabled inside Admin preview.', 'info')}
+            />
+          </div>
         )}
       </div>
 

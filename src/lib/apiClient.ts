@@ -6,6 +6,18 @@ import type {
   RoleDefinitionDTO,
 } from '../db/permissions';
 
+export interface DashboardFeatureFlagsDTO {
+  showLevelXpCard: boolean;
+  showEarningsWalletCard: boolean;
+  showRecommendedOpportunities: boolean;
+}
+
+export const DEFAULT_DASHBOARD_FEATURE_FLAGS: DashboardFeatureFlagsDTO = {
+  showLevelXpCard: false,
+  showEarningsWalletCard: false,
+  showRecommendedOpportunities: false,
+};
+
 export interface PlatformUserDTO {
   id: number;
   uid: string;
@@ -362,4 +374,29 @@ export async function captureAnalyticsSnapshot(counts: {
     body: JSON.stringify(counts),
   });
   return readJson(res);
+}
+
+export async function fetchDashboardFeatureFlags(): Promise<DashboardFeatureFlagsDTO> {
+  const res = await fetch('/api/feature-flags');
+  const data = await readJson<{ flags?: Partial<DashboardFeatureFlagsDTO> }>(res);
+  return {
+    showLevelXpCard: Boolean(data.flags?.showLevelXpCard),
+    showEarningsWalletCard: Boolean(data.flags?.showEarningsWalletCard),
+    showRecommendedOpportunities: Boolean(data.flags?.showRecommendedOpportunities),
+  };
+}
+
+export async function updateDashboardFeatureFlags(
+  patch: Partial<DashboardFeatureFlagsDTO>
+): Promise<DashboardFeatureFlagsDTO> {
+  const res = await authFetch('/api/admin/feature-flags', {
+    method: 'PUT',
+    body: JSON.stringify(patch),
+  });
+  const data = await readJson<{ flags: DashboardFeatureFlagsDTO }>(res);
+  return {
+    showLevelXpCard: Boolean(data.flags?.showLevelXpCard),
+    showEarningsWalletCard: Boolean(data.flags?.showEarningsWalletCard),
+    showRecommendedOpportunities: Boolean(data.flags?.showRecommendedOpportunities),
+  };
 }

@@ -69,73 +69,6 @@ async function ensureEcosystemSeeds(): Promise<void> {
   if (seedPromise) return seedPromise;
   seedPromise = (async () => {
     try {
-      const [{ c: courseCount }] = await db
-        .select({ c: sql<number>`count(*)::int` })
-        .from(learningCourses);
-      if (courseCount === 0) {
-        await db
-          .insert(learningCourses)
-          .values([
-            {
-              slug: 'fullstack-typescript-bootcamp',
-              title: 'Full-Stack Web Engineering with React & PostgreSQL',
-              category: 'Technology',
-              level: 'Intermediate',
-              format: 'course',
-              instructorName: 'NAVARAS Tech Faculty',
-              description: 'Build production APIs, secure authentication, relational schemas, and modern responsive UIs from scratch.',
-              modulesJson: JSON.stringify(['Architecture & REST APIs', 'Database Indexing & SQL', 'React State & Forms', 'Security & Deployment']),
-              resourceUrl: 'https://react.dev/learn',
-              durationMinutes: 360,
-              priceInr: 0,
-              isPremium: false,
-            },
-            {
-              slug: 'applied-ai-india-guide',
-              title: 'Applied AI & Data Science Study Notes',
-              category: 'AI & ML',
-              level: 'Beginner',
-              format: 'notes',
-              instructorName: 'Dr. Ananya Kulkarni',
-              description: 'Concise study notes covering Python fundamentals, supervised learning, evaluation metrics, and Indian dataset examples.',
-              modulesJson: JSON.stringify(['Python for Data', 'Linear & Tree Models', 'Metrics & Bias Checks', 'Deployment Basics']),
-              resourceUrl: 'https://scikit-learn.org/stable/user_guide.html',
-              durationMinutes: 180,
-              priceInr: 0,
-              isPremium: false,
-            },
-            {
-              slug: 'startup-finance-101',
-              title: 'Startup Validation, Pitching & Unit Economics',
-              category: 'Business',
-              level: 'Beginner',
-              format: 'video',
-              instructorName: 'Rohan Deshmukh',
-              description: 'Practical video workshop for student founders covering customer discovery, pricing models, and seed pitching in India.',
-              modulesJson: JSON.stringify(['Problem Validation', 'MVP Pricing', 'Unit Economics', 'Pitch Deck Craft']),
-              resourceUrl: 'https://www.startupschool.org/curriculum',
-              durationMinutes: 140,
-              priceInr: 499,
-              isPremium: true,
-            },
-            {
-              slug: 'ui-ux-product-design-kit',
-              title: 'Product Design & Accessibility Resource Pack',
-              category: 'Design',
-              level: 'Beginner',
-              format: 'resource',
-              instructorName: 'Meera Nair',
-              description: 'Curated wireframing checklists, contrast testing guides, and responsive layout patterns for web and mobile apps.',
-              modulesJson: JSON.stringify(['Hierarchy & Grids', 'WCAG Contrast', 'Interactive States', 'Design Systems']),
-              resourceUrl: 'https://web.dev/learn/design',
-              durationMinutes: 120,
-              priceInr: 0,
-              isPremium: false,
-            },
-          ])
-          .onConflictDoNothing();
-      }
-
       const [{ c: gigCount }] = await db
         .select({ c: sql<number>`count(*)::int` })
         .from(careerFreelanceGigs);
@@ -356,8 +289,7 @@ ecosystemRouter.get('/ecosystem/dashboard', requireAuth, async (req: AuthRequest
     ];
     const completionPct = Math.round((fields.filter(Boolean).length / fields.length) * 100);
 
-    const [courses, opps, projects, competitions, suggestedUsers, enrollments] = await Promise.all([
-      db.select().from(learningCourses).where(eq(learningCourses.status, 'published')).orderBy(desc(learningCourses.enrollmentsCount)).limit(4),
+    const [opps, projects, competitions, suggestedUsers, enrollments] = await Promise.all([
       db.select().from(partnerOpportunities).where(eq(partnerOpportunities.status, 'open')).orderBy(desc(partnerOpportunities.createdAt)).limit(4),
       db.select().from(studentProjects).where(or(eq(studentProjects.status, 'approved'), eq(studentProjects.status, 'featured'))).orderBy(desc(studentProjects.likesCount)).limit(4),
       db.select().from(innovationCompetitions).where(eq(innovationCompetitions.status, 'open')).orderBy(desc(innovationCompetitions.createdAt)).limit(4),
@@ -399,7 +331,6 @@ ecosystemRouter.get('/ecosystem/dashboard', requireAuth, async (req: AuthRequest
           }
         : null,
       completionPct,
-      recommendedCourses: courses.map((c) => ({ ...c, modules: safeJsonArray(c.modulesJson) })),
       recommendedOpportunities: opps,
       trendingProjects: projects,
       upcomingCompetitions: competitions,

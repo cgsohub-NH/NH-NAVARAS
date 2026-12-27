@@ -51,6 +51,10 @@ import { dailyMissionsRouter } from './src/routes/dailyMissionsRoutes.ts';
 import { mentorHubRouter } from './src/routes/mentorHubRoutes.ts';
 import { workforceRouter } from './src/routes/workforceRoutes.ts';
 import { ecosystemMasterRouter } from './src/routes/ecosystemMasterRoutes.ts';
+import {
+  getDashboardFeatureFlags,
+  updateDashboardFeatureFlags,
+} from './src/db/featureFlagsService.ts';
 
 dotenv.config();
 
@@ -80,6 +84,51 @@ app.get('/api/appearance', async (_req, res) => {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to load appearance.' });
   }
 });
+
+app.get('/api/feature-flags', async (_req, res) => {
+  try {
+    const flags = await getDashboardFeatureFlags();
+    res.json({ flags });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to load feature flags.' });
+  }
+});
+
+app.put(
+  '/api/admin/feature-flags',
+  requireAuth,
+  requireAnyPermission(['manage_settings']),
+  async (req: AuthRequest, res) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const patch: Partial<{
+        showLevelXpCard: boolean;
+        showEarningsWalletCard: boolean;
+        showRecommendedOpportunities: boolean;
+      }> = {};
+      if (typeof body.showLevelXpCard === 'boolean') patch.showLevelXpCard = body.showLevelXpCard;
+      if (typeof body.showEarningsWalletCard === 'boolean') {
+        patch.showEarningsWalletCard = body.showEarningsWalletCard;
+      }
+      if (typeof body.showRecommendedOpportunities === 'boolean') {
+        patch.showRecommendedOpportunities = body.showRecommendedOpportunities;
+      }
+      const flags = await updateDashboardFeatureFlags(patch, req.platformUser!.uid);
+      await writeAuditLog({
+        action: 'UPDATE_FEATURE_FLAGS',
+        entityType: 'feature_flags',
+        entityId: 'global',
+        summary: `Updated dashboard feature flags: levelXp=${flags.showLevelXpCard}, wallet=${flags.showEarningsWalletCard}, opportunities=${flags.showRecommendedOpportunities}`,
+        actorUid: req.platformUser!.uid,
+        actorEmail: req.platformUser!.email,
+        actorName: req.platformUser!.displayName,
+      });
+      res.json({ flags });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to save feature flags.' });
+    }
+  }
+);
 
 app.get('/api/roles', async (_req, res) => {
   try {

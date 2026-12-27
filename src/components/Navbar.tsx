@@ -58,7 +58,10 @@ const MORE_LINKS: { label: string; route: PageRoute }[] = [
 export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
   const { theme, toggleTheme } = useTheme();
   const { user, profile, logout } = useAuth();
-  const { canAccessConsole, appearance } = useAppearance();
+  const { canAccessConsole, appearance, featureFlags } = useAppearance();
+  const visibleMoreLinks = MORE_LINKS.filter(
+    (item) => item.route !== '/earning' || featureFlags.showRecommendedOpportunities || canAccessConsole
+  );
   const { showToast } = useToast();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [hubOpen, setHubOpen] = useState(false);
@@ -173,7 +176,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
                   transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                   className="absolute right-0 top-full mt-3.5 w-52 rounded-2xl border border-white/70 dark:border-slate-700/80 bg-white/95 dark:bg-[#0D1326]/95 navaras-glass p-1.5 shadow-2xl"
                 >
-                  {MORE_LINKS.map((item) => (
+                  {visibleMoreLinks.map((item) => (
                     <button
                       key={item.route}
                       onClick={() => go(item.route)}
@@ -304,7 +307,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
                 {[
                   { label: 'Home', route: '/' as PageRoute },
                   ...PRIMARY_LINKS,
-                  ...MORE_LINKS,
+                  ...visibleMoreLinks,
                 ].map((item) => (
                   <button
                     key={item.route}

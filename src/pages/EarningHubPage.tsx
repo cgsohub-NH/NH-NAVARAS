@@ -19,12 +19,30 @@ import {
   type EarningOpportunityDTO,
 } from '../lib/ecosystemMasterClient';
 import { useAuth } from '../contexts/AuthContext';
+import { useAppearance } from '../contexts/AppearanceContext';
 import { useToast } from '../contexts/ToastContext';
 import type { PageRoute } from '../types';
 
 export function EarningHubPage({ onNavigate }: { onNavigate: (route: PageRoute, query?: string) => void }) {
-  const { user, profile } = useAuth();
+  const { user, profile, isAdmin } = useAuth();
+  const { featureFlags, featureFlagsLoaded, hasPermission } = useAppearance();
   const { showToast } = useToast();
+
+  const canBypass = Boolean(
+    isAdmin ||
+      hasPermission('manage_settings') ||
+      hasPermission('manage_opportunities') ||
+      hasPermission('manage_hiring')
+  );
+  const canAccessEarningHub = Boolean(featureFlags.showRecommendedOpportunities || canBypass);
+  const canOpenWallet = Boolean(
+    featureFlags.showEarningsWalletCard ||
+      isAdmin ||
+      hasPermission('manage_settings') ||
+      hasPermission('manage_finance') ||
+      hasPermission('manage_workforce_payroll') ||
+      hasPermission('approve_workforce_payments')
+  );
 
   const [category, setCategory] = useState<'all' | EarningCategory>('all');
   const [opportunities, setOpportunities] = useState<EarningOpportunityDTO[]>([]);
@@ -38,7 +56,7 @@ export function EarningHubPage({ onNavigate }: { onNavigate: (route: PageRoute, 
   const [submitting, setSubmitting] = useState(false);
 
   const loadAll = useCallback(async () => {
-    if (!user) {
+    if (!user || !canAccessEarningHub) {
       setOpportunities([]);
       setMyApps([]);
       setLoading(false);
@@ -57,7 +75,7 @@ export function EarningHubPage({ onNavigate }: { onNavigate: (route: PageRoute, 
     } finally {
       setLoading(false);
     }
-  }, [category, user, showToast]);
+  }, [category, user, canAccessEarningHub, showToast]);
 
   useEffect(() => {
     loadAll();
@@ -97,9 +115,40 @@ export function EarningHubPage({ onNavigate }: { onNavigate: (route: PageRoute, 
     }
   };
 
+  if (featureFlagsLoaded && !canAccessEarningHub) {
+    return (
+      <div className="relative z-10 min-h-[75vh] bg-[#080B16] flex items-center justify-center px-4 py-20">
+        <div className="max-w-md w-full rounded-3xl border border-white/10 bg-[#0C1224] p-8 text-center space-y-4">
+          <div className="mx-auto h-12 w-12 rounded-2xl border border-amber-500/30 bg-amber-500/10 flex items-center justify-center">
+            <ShieldCheck className="w-6 h-6 text-[#FF9933]" />
+          </div>
+          <h1 className="text-xl font-bold text-white">Earning Hub Unavailable</h1>
+          <p className="text-sm text-slate-400 leading-relaxed">
+            This section is currently turned off by campus administrators. Check back later or return to your dashboard.
+          </p>
+          <div className="pt-2 flex flex-wrap justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigate(user ? '/dashboard' : '/')}
+              className="btn-primary px-5 py-2 text-xs"
+            >
+              {user ? 'Back to Dashboard' : 'Back to Home'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative z-10 min-h-[75vh] bg-[#080B16]">
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
+      {!featureFlags.showRecommendedOpportunities && canBypass && (
+        <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 shrink-0" />
+          Admin Preview: Earning Hub is currently hidden from students.
+        </div>
+      )}
       {/* Hero */}
       <div className="rounded-3xl border border-emerald-500/30 bg-[#0C1224] p-7 sm:p-10 relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -117,12 +166,14 @@ export function EarningHubPage({ onNavigate }: { onNavigate: (route: PageRoute, 
           </div>
           {user && (
             <div className="flex flex-wrap gap-2.5 shrink-0">
-              <button
-                onClick={() => onNavigate('/dashboard', '?tab=wallet')}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-5 py-2.5 text-xs font-bold text-[#05101A]"
-              >
-                <Wallet className="w-4 h-4" /> Open My Wallet
-              </button>
+              {canOpenWallet && (
+                <button
+                  onClick={() => onNavigate('/dashboard', '?tab=wallet')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-5 py-2.5 text-xs font-bold text-[#05101A]"
+                >
+                  <Wallet className="w-4 h-4" /> Open My Wallet
+                </button>
+              )}
               <button
                 onClick={() => onNavigate('/dashboard', '?tab=work-with-navaras')}
                 className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 px-5 py-2.5 text-xs font-semibold text-cyan-200"

@@ -24,9 +24,15 @@ import type { PageRoute } from '../../types';
 export function StudentMasterOverviewWidget({
   onNavigate,
   onOpenWallet,
+  showLevelXp = false,
+  showEarningsWallet = false,
+  showRecommendedOpportunities = false,
 }: {
   onNavigate: (route: PageRoute, query?: string) => void;
   onOpenWallet: () => void;
+  showLevelXp?: boolean;
+  showEarningsWallet?: boolean;
+  showRecommendedOpportunities?: boolean;
 }) {
   const { showToast } = useToast();
   const [xpData, setXpData] = useState<XpProgressResponse | null>(null);
@@ -35,21 +41,27 @@ export function StudentMasterOverviewWidget({
   const [claiming, setClaiming] = useState(false);
 
   const load = useCallback(async () => {
+    if (!showLevelXp && !showEarningsWallet && !showRecommendedOpportunities) {
+      return;
+    }
     const [xpRes, walRes, recRes] = await Promise.all([
-      fetchMyXpProgress().catch(() => null),
-      fetchWalletSummary().catch(() => null),
-      fetchRecommendedOpportunities().catch(() => null),
+      showLevelXp ? fetchMyXpProgress().catch(() => null) : Promise.resolve(null),
+      showEarningsWallet ? fetchWalletSummary().catch(() => null) : Promise.resolve(null),
+      showRecommendedOpportunities
+        ? fetchRecommendedOpportunities().catch(() => null)
+        : Promise.resolve(null),
     ]);
-    if (xpRes) setXpData(xpRes);
-    if (walRes) setWallet(walRes);
-    if (recRes) setRec(recRes);
-  }, []);
+    if (showLevelXp && xpRes) setXpData(xpRes);
+    if (showEarningsWallet && walRes) setWallet(walRes);
+    if (showRecommendedOpportunities && recRes) setRec(recRes);
+  }, [showLevelXp, showEarningsWallet, showRecommendedOpportunities]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   const handleDailyClaim = async () => {
+    if (!showLevelXp) return;
     setClaiming(true);
     try {
       const res = await claimDailyLoginXp();
@@ -62,12 +74,21 @@ export function StudentMasterOverviewWidget({
     }
   };
 
+  if (!showLevelXp && !showEarningsWallet && !showRecommendedOpportunities) {
+    return null;
+  }
+
+  const showTopRow = showLevelXp || showEarningsWallet;
+  const bothTopCards = showLevelXp && showEarningsWallet;
+
   return (
     <div className="space-y-5">
       {/* Level Progress + Daily Login XP + Wallet Snapshot */}
+      {showTopRow && (
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Level Progress */}
-        <div className="lg:col-span-2 rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-[#0A1328] to-[#0D162C] p-5 flex flex-col justify-between gap-4">
+        {showLevelXp && (
+        <div className={`${bothTopCards ? 'lg:col-span-2' : 'lg:col-span-3'} rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-[#0A1328] to-[#0D162C] p-5 flex flex-col justify-between gap-4`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
@@ -119,11 +140,13 @@ export function StudentMasterOverviewWidget({
             </div>
           </div>
         </div>
+        )}
 
         {/* Earnings & Wallet Snapshot */}
+        {showEarningsWallet && (
         <button
           onClick={onOpenWallet}
-          className="text-left rounded-2xl border border-emerald-500/30 hover:border-emerald-400/60 bg-gradient-to-br from-[#071923] to-[#0C1626] p-5 flex flex-col justify-between gap-3 transition"
+          className={`${bothTopCards ? '' : 'lg:col-span-3'} text-left rounded-2xl border border-emerald-500/30 hover:border-emerald-400/60 bg-gradient-to-br from-[#071923] to-[#0C1626] p-5 flex flex-col justify-between gap-3 transition`}
         >
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
@@ -147,10 +170,12 @@ export function StudentMasterOverviewWidget({
           </div>
           <p className="text-[10px] text-slate-400">Verified payouts only · XP is never converted to cash</p>
         </button>
+        )}
       </div>
+      )}
 
       {/* Recommended Opportunities */}
-      {rec && (rec.earning.length > 0 || rec.internalHiring.length > 0 || rec.competitions.length > 0) && (
+      {showRecommendedOpportunities && rec && (rec.earning.length > 0 || rec.internalHiring.length > 0 || rec.competitions.length > 0) && (
         <div className="rounded-2xl border border-white/10 bg-[#0C1224] p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-white">Recommended Opportunities</h3>

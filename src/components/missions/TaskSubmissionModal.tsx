@@ -2,6 +2,7 @@ import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  Award,
   CheckCircle2,
   Clock,
   Download,
@@ -235,6 +236,12 @@ export function TaskSubmissionModal({
               <span>Due: {formatIstDateTime(win.deadlineAtIso)}</span>
               <LiveCountdown task={task} serverOffsetMs={serverOffsetMs} />
             </div>
+            {task.rewardBadge && (
+              <div className="inline-flex items-center gap-1.5 text-xs text-amber-200 bg-amber-500/10 border border-amber-400/25 rounded-lg px-2.5 py-1 mt-1">
+                <Award className="w-3.5 h-3.5 text-[#FF9933] shrink-0" />
+                <span>Reward / Certificate: <strong className="text-white">{task.rewardBadge}</strong></span>
+              </div>
+            )}
           </div>
           <button
             type="button"
@@ -327,6 +334,15 @@ export function TaskSubmissionModal({
             </div>
           )}
 
+          {win.state === 'completed' && existing?.status !== 'approved' && (
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 flex items-start gap-3 text-xs text-emerald-200">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                This challenge has been marked as <strong>Completed</strong> by the NAVARAS Admin team and no longer accepts new submissions.
+              </span>
+            </div>
+          )}
+
           {win.state === 'expired' && existing?.status !== 'approved' && (
             <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 flex items-start gap-3 text-xs text-rose-200">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -347,6 +363,14 @@ export function TaskSubmissionModal({
                 </p>
                 {existing.submissionCode && (
                   <p className="text-[11px] font-mono text-slate-300">Receipt ID: {existing.submissionCode}</p>
+                )}
+                {existing.reviewedAt && (
+                  <p className="text-[11px] text-slate-400">Evaluated: {formatIstDateTime(existing.reviewedAt)}</p>
+                )}
+                {task.rewardBadge && (
+                  <p className="text-xs text-amber-200 inline-flex items-center gap-1.5 pt-0.5">
+                    <Award className="w-3.5 h-3.5 text-[#FF9933]" /> Unlocked badge: <strong>{task.rewardBadge}</strong>
+                  </p>
                 )}
                 {existing.reviewFeedback && <p className="text-xs text-slate-300">{existing.reviewFeedback}</p>}
               </div>

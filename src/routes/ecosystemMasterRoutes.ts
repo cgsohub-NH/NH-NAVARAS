@@ -18,6 +18,7 @@ import { safeJsonArray, sanitizeExternalUrl, sanitizeStringArray, sanitizeText }
 import { writeAuditLog } from '../db/service.ts';
 import { getTodayIstKey } from '../lib/dailyMissionsConstants.ts';
 import { hasPermission, requireAnyPermission, requireAuth, type AuthRequest } from '../middleware/auth.ts';
+import { requireFeatureOrAdmin } from '../db/featureFlagsService.ts';
 
 export const ecosystemMasterRouter = express.Router();
 
@@ -147,7 +148,10 @@ export function computeLevelFromThresholds(
 // 1. EARNING HUB (Strictly verified PAID opportunities only)
 // ============================================================================
 
-ecosystemMasterRouter.get('/earning/opportunities', async (req, res) => {
+ecosystemMasterRouter.get(
+  '/earning/opportunities',
+  requireFeatureOrAdmin('showRecommendedOpportunities', ['manage_settings', 'manage_opportunities', 'manage_hiring']),
+  async (req, res) => {
   try {
     const category = typeof req.query.category === 'string' ? req.query.category : '';
     const conditions = [
@@ -171,7 +175,11 @@ ecosystemMasterRouter.get('/earning/opportunities', async (req, res) => {
   }
 });
 
-ecosystemMasterRouter.post('/earning/opportunities/:id/apply', requireAuth, async (req: AuthRequest, res) => {
+ecosystemMasterRouter.post(
+  '/earning/opportunities/:id/apply',
+  requireAuth,
+  requireFeatureOrAdmin('showRecommendedOpportunities', ['manage_settings', 'manage_opportunities', 'manage_hiring']),
+  async (req: AuthRequest, res) => {
   try {
     const actor = req.platformUser!;
     const oppId = parseIntId(req.params.id);
@@ -226,7 +234,11 @@ ecosystemMasterRouter.post('/earning/opportunities/:id/apply', requireAuth, asyn
   }
 });
 
-ecosystemMasterRouter.get('/earning/my-applications', requireAuth, async (req: AuthRequest, res) => {
+ecosystemMasterRouter.get(
+  '/earning/my-applications',
+  requireAuth,
+  requireFeatureOrAdmin('showRecommendedOpportunities', ['manage_settings', 'manage_opportunities', 'manage_hiring']),
+  async (req: AuthRequest, res) => {
   try {
     const actor = req.platformUser!;
     const apps = await db
@@ -259,7 +271,16 @@ ecosystemMasterRouter.get('/earning/my-applications', requireAuth, async (req: A
 // 2. STUDENT WALLET & VERIFIED PAYMENTS SUMMARY (NEVER treats XP as money!)
 // ============================================================================
 
-ecosystemMasterRouter.get('/wallet/summary', requireAuth, async (req: AuthRequest, res) => {
+ecosystemMasterRouter.get(
+  '/wallet/summary',
+  requireAuth,
+  requireFeatureOrAdmin('showEarningsWalletCard', [
+    'manage_settings',
+    'manage_finance',
+    'manage_workforce_payroll',
+    'approve_workforce_payments',
+  ]),
+  async (req: AuthRequest, res) => {
   try {
     const actor = req.platformUser!;
     const [payRows, walletRows] = await Promise.all([
@@ -345,7 +366,11 @@ ecosystemMasterRouter.get('/xp/config', async (_req, res) => {
   }
 });
 
-ecosystemMasterRouter.get('/xp/my-progress', requireAuth, async (req: AuthRequest, res) => {
+ecosystemMasterRouter.get(
+  '/xp/my-progress',
+  requireAuth,
+  requireFeatureOrAdmin('showLevelXpCard', ['manage_settings', 'manage_xp']),
+  async (req: AuthRequest, res) => {
   try {
     await ensureMasterDefaults();
     const actor = req.platformUser!;
@@ -400,7 +425,11 @@ ecosystemMasterRouter.get('/xp/my-progress', requireAuth, async (req: AuthReques
   }
 });
 
-ecosystemMasterRouter.post('/xp/daily-login', requireAuth, async (req: AuthRequest, res) => {
+ecosystemMasterRouter.post(
+  '/xp/daily-login',
+  requireAuth,
+  requireFeatureOrAdmin('showLevelXpCard', ['manage_settings', 'manage_xp']),
+  async (req: AuthRequest, res) => {
   try {
     await ensureMasterDefaults();
     const actor = req.platformUser!;
@@ -471,7 +500,10 @@ ecosystemMasterRouter.post('/xp/daily-login', requireAuth, async (req: AuthReque
 });
 
 // Recommended opportunities aggregator for Student Dashboard
-ecosystemMasterRouter.get('/dashboard/recommended', async (_req, res) => {
+ecosystemMasterRouter.get(
+  '/dashboard/recommended',
+  requireFeatureOrAdmin('showRecommendedOpportunities', ['manage_settings', 'manage_opportunities', 'manage_hiring']),
+  async (_req, res) => {
   try {
     const [paidOpps, internalRoles, comps] = await Promise.all([
       db

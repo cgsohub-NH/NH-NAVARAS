@@ -8,6 +8,7 @@ import {
   Download,
   ExternalLink,
   FolderGit2,
+  LayoutDashboard,
   Lightbulb,
   MailWarning,
   Pencil,
@@ -129,22 +130,39 @@ export function StudentDashboard({
   onOpenVerify,
 }: StudentDashboardProps) {
   const { user, profile, privateInfo, isAdmin, resendVerification, refreshProfile, updateUserProfile } = useAuth();
-  const { myRbac, getRoleForUid } = useAppearance();
+  const { myRbac, getRoleForUid, featureFlags, featureFlagsLoaded, hasPermission } = useAppearance();
   const { showToast } = useToast();
 
+  const canAccessWallet = Boolean(
+    featureFlags.showEarningsWalletCard ||
+      isAdmin ||
+      hasPermission('manage_settings') ||
+      hasPermission('manage_finance') ||
+      hasPermission('manage_workforce_payroll') ||
+      hasPermission('approve_workforce_payments')
+  );
+
   const [tab, setTab] = useState<DashboardTab>(
-    requestedTab === 'notifications' || requestedTab === 'wallet' || requestedTab === 'work-with-navaras'
+    requestedTab === 'notifications' || requestedTab === 'work-with-navaras'
       ? requestedTab
       : 'overview'
   );
 
   useEffect(() => {
-    if (requestedTab === 'notifications' || requestedTab === 'wallet' || requestedTab === 'work-with-navaras') {
+    if (requestedTab === 'notifications' || requestedTab === 'work-with-navaras') {
       setTab(requestedTab);
+    } else if (requestedTab === 'wallet') {
+      setTab(canAccessWallet ? 'wallet' : 'overview');
     } else if (requestedTab === null) {
       setTab((prev) => (prev === 'notifications' ? 'overview' : prev));
     }
-  }, [requestedTab]);
+  }, [requestedTab, canAccessWallet]);
+
+  useEffect(() => {
+    if (featureFlagsLoaded && tab === 'wallet' && !canAccessWallet) {
+      setTab('overview');
+    }
+  }, [featureFlagsLoaded, tab, canAccessWallet]);
   const [registrations, setRegistrations] = useState<RegistrationItem[]>([]);
   const [myProjects, setMyProjects] = useState<ProjectItem[]>([]);
   const [myIdeas, setMyIdeas] = useState<IdeaItem[]>([]);
@@ -507,11 +525,11 @@ export function StudentDashboard({
       {/* Header */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F162B] overflow-hidden">
         <TricolorDivider />
-        <div className="p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="p-6 sm:p-8 flex flex-col xl:flex-row xl:items-center justify-between gap-6 min-w-0">
           <button
             type="button"
             onClick={() => setProfileModalOpen(true)}
-            className="group flex items-center gap-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-2xl p-1 -m-1 transition-transform duration-200 hover:scale-[1.01]"
+            className="group flex items-center gap-4 min-w-0 xl:flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-2xl p-1 -m-1 transition-transform duration-200 hover:scale-[1.01]"
             aria-label="Open animated student profile card"
           >
             <div className="spotlight-avatar-ring-lg h-16 w-16 shrink-0 rounded-2xl p-[2px]">
@@ -563,40 +581,60 @@ export function StudentDashboard({
             </div>
           </button>
 
-          <div className="flex flex-wrap gap-2.5 shrink-0">
-            <button
-              onClick={() => onNavigate('/missions')}
-              className="btn-mission-cyan px-4 py-2 text-xs"
-            >
-              <Target className="w-4 h-4" /> Daily Missions
-            </button>
-            <button
-              onClick={() => onNavigate('/share-idea')}
-              className="btn-primary px-4 py-2 text-xs"
-            >
-              <Lightbulb className="w-4 h-4" /> Share Your Idea
-            </button>
-            <button
-              onClick={() => setTab('certificates')}
-              className="btn-accent px-4 py-2 text-xs"
-            >
-              <Award className="w-4 h-4" /> View My Certificates
-            </button>
-            <button
-              onClick={onSubmitProject}
-              className="btn-secondary px-4 py-2 text-xs"
-            >
-              <Plus className="w-4 h-4" /> Submit Project
-            </button>
-            <PWAInstallButton variant="pill" />
-            {isAdmin && (
+          <div className="w-full xl:w-auto min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
               <button
-                onClick={() => onNavigate('/admin')}
-                className="btn-secondary px-4 py-2 text-xs"
+                type="button"
+                onClick={() => onNavigate('/missions')}
+                className="btn-mission-cyan w-full px-4 py-2 text-xs justify-center"
               >
-                Admin Console
+                <Target className="w-4 h-4 shrink-0" /> Daily Missions
               </button>
-            )}
+              <button
+                type="button"
+                onClick={() => onNavigate('/share-idea')}
+                className="btn-primary w-full px-4 py-2 text-xs justify-center"
+              >
+                <Lightbulb className="w-4 h-4 shrink-0" /> Share Your Idea
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('certificates')}
+                className="btn-accent w-full px-4 py-2 text-xs justify-center"
+              >
+                <Award className="w-4 h-4 shrink-0" /> View My Certificates
+              </button>
+              <button
+                type="button"
+                onClick={onSubmitProject}
+                className="btn-secondary w-full px-4 py-2 text-xs justify-center"
+              >
+                <Plus className="w-4 h-4 shrink-0" /> Submit Project
+              </button>
+              <button
+                type="button"
+                aria-current={tab === 'overview' ? 'page' : undefined}
+                onClick={() => {
+                  setTab('overview');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="btn-secondary w-full px-4 py-2 text-xs justify-center"
+              >
+                <LayoutDashboard className="w-4 h-4 shrink-0" /> Student Dashboard
+              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/admin')}
+                  className="btn-secondary w-full px-4 py-2 text-xs justify-center"
+                >
+                  Admin Console
+                </button>
+              )}
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center justify-start xl:justify-end gap-2.5 empty:hidden">
+              <PWAInstallButton variant="pill" />
+            </div>
           </div>
         </div>
       </div>
@@ -616,7 +654,7 @@ export function StudentDashboard({
             { id: 'saved', label: `Saved (${savedProjects.length})` },
             { id: 'community', label: 'Connections' },
             { id: 'work-with-navaras', label: 'Work With NAVARAS' },
-            { id: 'wallet', label: 'Wallet & Payments' },
+            ...(canAccessWallet ? [{ id: 'wallet' as DashboardTab, label: 'Wallet & Payments' }] : []),
             { id: 'notifications', label: `Alerts${unreadCount ? ` (${unreadCount})` : ''}` },
             { id: 'settings', label: 'Registration Details' },
           ] as { id: DashboardTab; label: string }[]
@@ -699,10 +737,15 @@ export function StudentDashboard({
           {/* Core Growth Journey Strip */}
           <GrowthJourneyBar onNavigate={onNavigate} />
 
-          {/* Level Progress, Daily Login XP, Earnings & Recommended Opportunities */}
+          {/* Level Progress, Daily Login XP, Earnings & Recommended Opportunities (Admin Feature-Flag Gated) */}
           <StudentMasterOverviewWidget
+            showLevelXp={featureFlags.showLevelXpCard}
+            showEarningsWallet={featureFlags.showEarningsWalletCard}
+            showRecommendedOpportunities={featureFlags.showRecommendedOpportunities}
             onNavigate={onNavigate}
-            onOpenWallet={() => setTab('wallet')}
+            onOpenWallet={() => {
+              if (canAccessWallet) setTab('wallet');
+            }}
           />
 
           {/* Live Assigned Tasks & Upcoming Deadlines */}
@@ -1466,7 +1509,7 @@ export function StudentDashboard({
       {tab === 'platform-projects' && <MyProjectsPanel />}
       {tab === 'achievements' && <AchievementsPanel onOpenVerify={onOpenVerify} />}
       {tab === 'work-with-navaras' && <WorkWithNavarasPanel />}
-      {tab === 'wallet' && <StudentWalletPanel onNavigate={onNavigate} />}
+      {tab === 'wallet' && canAccessWallet && <StudentWalletPanel onNavigate={onNavigate} />}
 
       {/* Animated Student Profile Modal */}
       <StudentProfileModal

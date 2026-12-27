@@ -72,7 +72,7 @@ const MISSION_REVIEWER_ROLES = new Set([
 
 const VALID_SCOPES = new Set(['all', 'branch', 'college', 'year', 'semester', 'student', 'group', 'combined']);
 const VALID_SCHEDULE_MODES = new Set(['once', 'daily', 'weekly', 'monthly', 'emergency']);
-const VALID_LIFECYCLE = new Set(['draft', 'scheduled', 'published', 'paused', 'expired']);
+const VALID_LIFECYCLE = new Set(['draft', 'scheduled', 'published', 'completed', 'expired', 'paused', 'archived']);
 const VALID_FILE_CATEGORIES = new Set(['pdf', 'image', 'doc', 'zip']);
 
 function canManageTasks(actor: AuthRequest['platformUser']): boolean {
@@ -171,6 +171,7 @@ function serializeTask(row: typeof dailyTasks.$inferSelect, nowMs = Date.now()) 
     difficulty: row.difficulty,
     xpReward: row.xpReward,
     starReward: row.starReward || 0,
+    rewardBadge: row.rewardBadge || '',
     maxAttempts: Math.max(1, row.maxAttempts || 1),
     taskType: row.taskType,
     scheduleMode: row.scheduleMode || 'daily',
@@ -298,237 +299,7 @@ async function ensureMissionCatalogSeeded() {
       await db.insert(digitalBadges).values(b).onConflictDoNothing({ target: digitalBadges.code });
     }
 
-    // 3. Seed Daily Missions, Branch-Specific Examples & Weekly Specials if empty
-    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(dailyTasks);
-
-    if (count === 0) {
-      const today = getTodayIstKey();
-      const nextWeek = addDaysKey(today, 7);
-      const nextMonth = addDaysKey(today, 30);
-
-      const seeds = [
-        {
-          title: 'Campus Friction Spotter',
-          description: 'Identify one real inefficiency on your campus or neighborhood and frame a clear problem statement with a practical solution concept.',
-          instructions: '1. State the exact problem and who faces it.\n2. Share 2 quick observations or proof points.\n3. Propose a feasible MVP concept in under 200 words.',
-          category: 'Innovation Challenge',
-          difficulty: 'Beginner',
-          xpReward: 10,
-          starReward: 1,
-          maxAttempts: 2,
-          taskType: 'daily',
-          scheduleMode: 'daily',
-          weeklyDayKey: '',
-          targetScope: 'all',
-          targetBranchesJson: '[]',
-          startDate: today,
-          deadlineDate: nextWeek,
-          isFeatured: true,
-          allowLateSubmission: true,
-          lateGraceMinutes: 180,
-        },
-        {
-          title: '60-Second Concept Pitch',
-          description: 'Record or script a crisp 60-second elevator pitch explaining your current project or favorite engineering idea to a non-technical judge.',
-          instructions: 'Cover Hook → Problem → Solution → Impact → Ask. Submit either a video link (YouTube/Drive/Loom) or a structured script.',
-          category: 'Communication Challenge',
-          difficulty: 'Beginner',
-          xpReward: 10,
-          starReward: 1,
-          maxAttempts: 2,
-          taskType: 'daily',
-          scheduleMode: 'daily',
-          weeklyDayKey: '',
-          targetScope: 'all',
-          targetBranchesJson: '[]',
-          startDate: today,
-          deadlineDate: nextWeek,
-          isFeatured: false,
-          allowLateSubmission: true,
-          lateGraceMinutes: 120,
-        },
-        {
-          title: 'Quick Knowledge Quiz: India Tech Stack',
-          description: 'Answer 3 rapid questions covering UPI architecture, ONDC open protocols, and IndiaAI public compute initiatives.',
-          instructions: '1. Explain one key layer of UPI interoperability.\n2. Name one real benefit of ONDC for small sellers.\n3. Suggest one campus app that can plug into Digital Public Infrastructure.',
-          category: 'Knowledge Quiz',
-          difficulty: 'Intermediate',
-          xpReward: 20,
-          starReward: 1,
-          maxAttempts: 1,
-          taskType: 'daily',
-          scheduleMode: 'daily',
-          weeklyDayKey: '',
-          targetScope: 'all',
-          targetBranchesJson: '[]',
-          startDate: today,
-          deadlineDate: nextWeek,
-          isFeatured: false,
-          allowLateSubmission: false,
-          lateGraceMinutes: 0,
-        },
-        {
-          title: 'Cross-Branch Team Micro-Sprint',
-          description: 'Pair with at least one peer from another branch and sketch a joint product workflow combining your disciplines.',
-          instructions: 'Mention both team members, your combined idea, role split, and attach a quick diagram or link.',
-          category: 'Teamwork Challenge',
-          difficulty: 'Intermediate',
-          xpReward: 20,
-          starReward: 2,
-          maxAttempts: 2,
-          taskType: 'daily',
-          scheduleMode: 'daily',
-          weeklyDayKey: '',
-          targetScope: 'all',
-          targetBranchesJson: '[]',
-          startDate: today,
-          deadlineDate: nextWeek,
-          isFeatured: false,
-          allowLateSubmission: true,
-          lateGraceMinutes: 240,
-        },
-        // Branch-Specific Challenges across core engineering & management disciplines
-        {
-          title: 'Smart Rate Limiter & API Challenge',
-          description: 'Build a clean sliding-window or token-bucket rate limiter function in TypeScript, Python, or Go and share unit test cases.',
-          instructions: 'Submit a GitHub/Gist link or ZIP code archive + sample output demonstrating burst blocking and window reset.',
-          category: 'Coding Challenge',
-          difficulty: 'Advanced',
-          xpReward: 40,
-          starReward: 2,
-          maxAttempts: 2,
-          taskType: 'daily',
-          scheduleMode: 'daily',
-          weeklyDayKey: '',
-          targetScope: 'branch',
-          targetBranchesJson: JSON.stringify(['CSE', 'IT', 'AIML']),
-          startDate: today,
-          deadlineDate: nextWeek,
-          isFeatured: true,
-          allowLateSubmission: true,
-          lateGraceMinutes: 180,
-        },
-        {
-          title: 'Compact Solar Mount CAD Sketch',
-          description: 'Design a lightweight foldable solar-panel bracket suitable for rooftop student microgrids with approximate material spec.',
-          instructions: 'Upload a PDF/DOC/image export of your CAD or dimensioned sketch along with mass and angle adjustment notes.',
-          category: 'Practical Engineering Challenge',
-          difficulty: 'Advanced',
-          xpReward: 40,
-          starReward: 2,
-          maxAttempts: 2,
-          taskType: 'daily',
-          scheduleMode: 'daily',
-          weeklyDayKey: '',
-          targetScope: 'branch',
-          targetBranchesJson: JSON.stringify(['ME']),
-          startDate: today,
-          deadlineDate: nextWeek,
-          isFeatured: false,
-          allowLateSubmission: true,
-          lateGraceMinutes: 180,
-        },
-        {
-          title: 'ESP32 Low-Power Sensor Circuit Plan',
-          description: 'Create a schematic and battery-life budget for an IoT soil-moisture node waking every 15 minutes over deep sleep.',
-          instructions: 'Attach a circuit schematic image/PDF or Wokwi link plus standby/active current calculation.',
-          category: 'Practical Engineering Challenge',
-          difficulty: 'Advanced',
-          xpReward: 40,
-          starReward: 2,
-          maxAttempts: 2,
-          taskType: 'daily',
-          scheduleMode: 'daily',
-          weeklyDayKey: '',
-          targetScope: 'branch',
-          targetBranchesJson: JSON.stringify(['EE', 'ECE']),
-          startDate: today,
-          deadlineDate: nextWeek,
-          isFeatured: false,
-          allowLateSubmission: true,
-          lateGraceMinutes: 180,
-        },
-        {
-          title: 'Rainwater Harvesting Structure Blueprint',
-          description: 'Propose a modular rooftop rainwater recharge pit layout for a 10,000 sq.ft. academic block.',
-          instructions: 'Submit runoff calculation assumptions, filtration layers, and a clean cross-section PDF/image.',
-          category: 'Practical Engineering Challenge',
-          difficulty: 'Advanced',
-          xpReward: 40,
-          starReward: 2,
-          maxAttempts: 2,
-          taskType: 'daily',
-          scheduleMode: 'daily',
-          weeklyDayKey: '',
-          targetScope: 'branch',
-          targetBranchesJson: JSON.stringify(['CE']),
-          startDate: today,
-          deadlineDate: nextWeek,
-          isFeatured: false,
-          allowLateSubmission: true,
-          lateGraceMinutes: 180,
-        },
-        {
-          title: 'Campus Micro-Startup Lean Canvas',
-          description: 'Complete a 1-page Lean Canvas for a student-led service solving a recurring hostel, dining, or placement challenge.',
-          instructions: 'Include Problem, Early Adopters, Revenue Model, Cost Structure, and First 50 Users acquisition plan.',
-          category: 'Startup Challenge',
-          difficulty: 'Intermediate',
-          xpReward: 20,
-          starReward: 2,
-          maxAttempts: 2,
-          taskType: 'daily',
-          scheduleMode: 'daily',
-          weeklyDayKey: '',
-          targetScope: 'branch',
-          targetBranchesJson: JSON.stringify(['MBA_BBA']),
-          startDate: today,
-          deadlineDate: nextWeek,
-          isFeatured: false,
-          allowLateSubmission: true,
-          lateGraceMinutes: 180,
-        },
-        // Weekly Championship
-        {
-          title: 'Weekly Championship: Build for Bharat Finale',
-          description: 'Combine technical execution, storytelling, and real-world impact into one flagship weekend innovation submission.',
-          instructions: 'Include problem proof, working prototype link, 90-second demo video, and deployment feasibility summary.',
-          category: 'Innovation Challenge',
-          difficulty: 'Weekly',
-          xpReward: 150,
-          starReward: 5,
-          maxAttempts: 3,
-          taskType: 'weekly',
-          scheduleMode: 'weekly',
-          weeklyDayKey: 'sunday',
-          targetScope: 'all',
-          targetBranchesJson: '[]',
-          startDate: today,
-          deadlineDate: nextMonth,
-          isFeatured: true,
-          allowLateSubmission: true,
-          lateGraceMinutes: 360,
-        },
-      ];
-
-      await db.insert(dailyTasks).values(
-        seeds.map((s) => ({
-          ...s,
-          startTimeIst: '00:00',
-          deadlineTimeIst: '23:59',
-          startAt: istDateTimeToUtcDate(s.startDate, '00:00', '00:00'),
-          deadlineAt: istDateTimeToUtcDate(s.deadlineDate, '23:59', '23:59'),
-          lifecycleStatus: 'published',
-          submissionTypesJson: JSON.stringify(['text', 'link', 'github', 'image', 'pdf', 'doc', 'zip', 'video']),
-          allowedFileTypesJson: JSON.stringify(['pdf', 'image', 'doc', 'zip']),
-          maxFileSizeKb: 2048,
-          isActive: true,
-          publishedAt: new Date(),
-          createdByUid: 'system',
-          createdByName: 'NAVARAS Mission Board',
-        }))
-      );
-    }
+    // 3. Hardcoded sample missions intentionally removed so students only see Admin-published challenges.
 
     // Backfill null startAt / deadlineAt on legacy rows created before scheduling upgrade
     const missingTiming = await db.select().from(dailyTasks).limit(200);
@@ -644,7 +415,7 @@ async function runTaskLifecycleSweep(force = false) {
   try {
     const tasks = await db.select().from(dailyTasks).limit(250);
     for (const t of tasks) {
-      if (t.lifecycleStatus === 'draft' || t.lifecycleStatus === 'paused') continue;
+      if (['draft', 'paused', 'archived', 'completed'].includes(t.lifecycleStatus)) continue;
       const win = computeTaskWindowState(t, nowMs);
       if (t.lifecycleStatus === 'scheduled' && win.state === 'active') {
         await db
@@ -991,7 +762,11 @@ dailyMissionsRouter.get('/missions/catalog', async (req, res) => {
     const weekdayKey = getWeekdayKeyIst(new Date(nowMs));
 
     const visible = tasks
-      .filter((t) => t.lifecycleStatus !== 'draft' && (t.isActive || t.lifecycleStatus === 'expired' || isPrivileged))
+      .filter((t) => {
+        // Strictly hide Draft, Paused, and Archived challenges from students/public (RBAC)
+        if (['draft', 'paused', 'archived'].includes(t.lifecycleStatus)) return false;
+        return t.isActive || ['completed', 'expired', 'scheduled'].includes(t.lifecycleStatus);
+      })
       .map((t) => {
         const serialized = serializeTask(t, nowMs);
         const eligibility = userRow
@@ -1144,7 +919,7 @@ dailyMissionsRouter.get('/missions/dashboard', requireAuth, async (req: AuthRequ
     const startedPendingCount = allSubs.filter((s) => s.status === 'pending').length;
 
     const relevantTasks = tasks.filter((t) => {
-      if (t.lifecycleStatus === 'draft' || t.lifecycleStatus === 'paused') return false;
+      if (['draft', 'paused', 'archived'].includes(t.lifecycleStatus)) return false;
       return isTaskEligibleForStudent(
         taskCriteriaFromRow(t),
         userRow
@@ -1368,8 +1143,8 @@ dailyMissionsRouter.post('/missions/tasks/:id/start', requireAuth, async (req: A
     }
 
     const [task] = await db.select().from(dailyTasks).where(eq(dailyTasks.id, taskId)).limit(1);
-    if (!task || !task.isActive || task.lifecycleStatus === 'draft' || task.lifecycleStatus === 'paused') {
-      res.status(404).json({ error: 'Mission not found or inactive.' });
+    if (!task || ['draft', 'paused', 'archived', 'completed'].includes(task.lifecycleStatus) || (!task.isActive && task.lifecycleStatus !== 'scheduled')) {
+      res.status(404).json({ error: 'Challenge not found or no longer accepting starts.' });
       return;
     }
 
@@ -1435,8 +1210,8 @@ dailyMissionsRouter.post('/missions/tasks/:id/submit', requireAuth, async (req: 
     }
 
     const [task] = await db.select().from(dailyTasks).where(eq(dailyTasks.id, taskId)).limit(1);
-    if (!task || !task.isActive || task.lifecycleStatus === 'draft' || task.lifecycleStatus === 'paused') {
-      res.status(404).json({ error: 'Task not found or currently paused.' });
+    if (!task || ['draft', 'paused', 'archived', 'completed'].includes(task.lifecycleStatus) || !task.isActive) {
+      res.status(404).json({ error: 'Challenge not found or closed for submissions.' });
       return;
     }
 
@@ -1460,6 +1235,12 @@ dailyMissionsRouter.post('/missions/tasks/:id/submit', requireAuth, async (req: 
     if (win.state === 'scheduled') {
       res.status(403).json({
         error: `Submissions open on ${formatIstDateTime(win.startAtIso)}. Early submissions are not allowed.`,
+      });
+      return;
+    }
+    if (win.state === 'completed' || win.state === 'archived' || win.state === 'draft' || win.state === 'paused') {
+      res.status(403).json({
+        error: 'This challenge is closed and no longer accepting submissions.',
       });
       return;
     }
@@ -2146,6 +1927,10 @@ dailyMissionsRouter.get('/missions/admin/overview', requireAuth, async (req: Aut
         totalTasks: tasks.length,
         activeTasks: tasks.filter((t) => computeTaskWindowState(t, nowMs).state === 'active' || computeTaskWindowState(t, nowMs).state === 'late_window').length,
         scheduledTasks: tasks.filter((t) => computeTaskWindowState(t, nowMs).state === 'scheduled').length,
+        draftTasks: tasks.filter((t) => t.lifecycleStatus === 'draft').length,
+        completedTasks: tasks.filter((t) => t.lifecycleStatus === 'completed').length,
+        expiredTasks: tasks.filter((t) => computeTaskWindowState(t, nowMs).state === 'expired').length,
+        archivedTasks: tasks.filter((t) => t.lifecycleStatus === 'archived').length,
         pendingReview: pendingCount,
         approved: approvedCount,
         rejected: rejectedCount,
@@ -2445,6 +2230,9 @@ function parseTaskWriteFields(body: Record<string, unknown>, actor: AuthRequest[
       ? Math.max(0, Math.min(25, Math.round(Number(body.starReward) || 0)))
       : existing?.starReward ?? 0;
 
+  const rewardBadge =
+    body.rewardBadge !== undefined ? sanitizeText(body.rewardBadge, 100) : existing?.rewardBadge || '';
+
   const maxAttempts =
     body.maxAttempts !== undefined
       ? Math.max(1, Math.min(10, Math.round(Number(body.maxAttempts) || 1)))
@@ -2521,7 +2309,7 @@ function parseTaskWriteFields(body: Record<string, unknown>, actor: AuthRequest[
   if (lifecycleStatus === 'published' && startAt && startAt.getTime() > nowMs) {
     lifecycleStatus = 'scheduled';
   }
-  const isActive = lifecycleStatus !== 'paused' && lifecycleStatus !== 'draft';
+  const isActive = lifecycleStatus === 'published' || lifecycleStatus === 'scheduled';
 
   return {
     title: body.title !== undefined ? sanitizeText(body.title, 160) : existing?.title || '',
@@ -2531,6 +2319,7 @@ function parseTaskWriteFields(body: Record<string, unknown>, actor: AuthRequest[
     difficulty,
     xpReward,
     starReward,
+    rewardBadge,
     maxAttempts,
     taskType,
     scheduleMode,
@@ -2698,6 +2487,16 @@ dailyMissionsRouter.put('/missions/admin/tasks/:id', requireAuth, async (req: Au
       .where(eq(dailyTasks.id, taskId))
       .returning();
 
+    await writeAuditLog({
+      action: 'UPDATE_DAILY_TASK',
+      entityType: 'daily_task',
+      entityId: String(taskId),
+      summary: `Updated challenge "${updated.title}" (${updated.lifecycleStatus}, ${updated.xpReward} XP)`,
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      actorName: actor.displayName,
+    });
+
     res.json({ task: serializeTask(updated) });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to update task.' });
@@ -2727,6 +2526,7 @@ dailyMissionsRouter.post('/missions/admin/tasks/:id/duplicate', requireAuth, asy
         difficulty: existing.difficulty,
         xpReward: existing.xpReward,
         starReward: existing.starReward,
+        rewardBadge: existing.rewardBadge || '',
         maxAttempts: existing.maxAttempts,
         taskType: existing.taskType,
         scheduleMode: existing.scheduleMode,
@@ -2758,6 +2558,17 @@ dailyMissionsRouter.post('/missions/admin/tasks/:id/duplicate', requireAuth, asy
         createdByName: actor.displayName,
       })
       .returning();
+
+    await writeAuditLog({
+      action: 'DUPLICATE_DAILY_TASK',
+      entityType: 'daily_task',
+      entityId: String(copy.id),
+      summary: `Duplicated challenge "${existing.title}" as draft #${copy.id}`,
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      actorName: actor.displayName,
+    });
+
     res.status(201).json({ task: serializeTask(copy) });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to duplicate task.' });
@@ -2773,13 +2584,17 @@ dailyMissionsRouter.post('/missions/admin/tasks/:id/status', requireAuth, async 
     }
     const taskId = Number(req.params.id);
     const nextStatus = String(req.body?.status || '');
-    if (!['draft', 'scheduled', 'published', 'paused'].includes(nextStatus)) {
+    if (!['draft', 'scheduled', 'published', 'completed', 'expired', 'paused', 'archived'].includes(nextStatus)) {
       res.status(400).json({ error: 'Invalid status.' });
       return;
     }
     const [existing] = await db.select().from(dailyTasks).where(eq(dailyTasks.id, taskId)).limit(1);
     if (!existing) {
       res.status(404).json({ error: 'Task not found.' });
+      return;
+    }
+    if (actor.roleKey === 'college_admin' && existing.createdByUid !== actor.uid) {
+      res.status(403).json({ error: 'College Admins can only update challenges they created.' });
       return;
     }
     const isActive = nextStatus === 'published' || nextStatus === 'scheduled';
@@ -2793,6 +2608,17 @@ dailyMissionsRouter.post('/missions/admin/tasks/:id/status', requireAuth, async 
       })
       .where(eq(dailyTasks.id, taskId))
       .returning();
+
+    await writeAuditLog({
+      action: nextStatus === 'archived' ? 'ARCHIVE_DAILY_TASK' : 'UPDATE_DAILY_TASK_STATUS',
+      entityType: 'daily_task',
+      entityId: String(taskId),
+      summary: `Set challenge "${existing.title}" status from ${existing.lifecycleStatus} to ${nextStatus}`,
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      actorName: actor.displayName,
+    });
+
     res.json({ task: serializeTask(updated) });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to update status.' });
@@ -3000,6 +2826,127 @@ dailyMissionsRouter.post('/missions/admin/submissions/:id/review', requireAuth, 
     });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to review submission.' });
+  }
+});
+
+// ---- 9b. ADMIN OVERRIDE SUBMISSION STATUS / RESULT ----
+dailyMissionsRouter.post('/missions/admin/submissions/:id/override', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const actor = req.platformUser!;
+    if (!canManageTasks(actor)) {
+      res.status(403).json({ error: 'Forbidden: Administrator permission required to override submission status.' });
+      return;
+    }
+
+    const subId = Number(req.params.id);
+    if (!Number.isInteger(subId) || subId <= 0) {
+      res.status(400).json({ error: 'Invalid submission ID.' });
+      return;
+    }
+
+    const nextStatus = String(req.body?.status || '');
+    if (!['pending', 'submitted', 'approved', 'rejected'].includes(nextStatus)) {
+      res.status(400).json({ error: 'Status must be pending, submitted, approved, or rejected.' });
+      return;
+    }
+
+    const feedback = req.body?.feedback !== undefined ? sanitizeText(req.body.feedback, 1200) : undefined;
+    const rawMarks = req.body?.marksAwarded;
+    const marksAwarded =
+      rawMarks === null
+        ? null
+        : rawMarks !== undefined && rawMarks !== ''
+        ? Math.max(0, Math.min(100, Math.round(Number(rawMarks))))
+        : undefined;
+
+    const [sub] = await db.select().from(dailyTaskSubmissions).where(eq(dailyTaskSubmissions.id, subId)).limit(1);
+    if (!sub) {
+      res.status(404).json({ error: 'Submission not found.' });
+      return;
+    }
+    if (actor.roleKey === 'college_admin' && actor.collegeId && sub.userCollegeId !== actor.collegeId) {
+      res.status(403).json({ error: 'You can only override submissions from your assigned college.' });
+      return;
+    }
+
+    const [task] = await db.select().from(dailyTasks).where(eq(dailyTasks.id, sub.taskId)).limit(1);
+    const now = new Date();
+    let xpGranted = sub.xpAwarded || 0;
+    let starsGranted = sub.starsAwarded || 0;
+
+    if (nextStatus === 'approved' && task) {
+      const grantedXp = await awardVerifiedXp({
+        userUid: sub.userUid,
+        sourceType: 'task_approval',
+        sourceId: String(sub.taskId),
+        amount: task.xpReward,
+        reason: `Admin override approval: ${task.title}`,
+        category: task.category,
+        collegeId: sub.userCollegeId,
+        collegeName: sub.userCollegeName,
+        branch: sub.userBranch,
+        awardedByUid: actor.uid,
+        awardedByName: actor.displayName,
+      });
+      if (grantedXp) xpGranted = task.xpReward;
+
+      if (task.starReward > 0) {
+        const grantedStars = await awardVerifiedStars({
+          userUid: sub.userUid,
+          sourceType: 'task_approval',
+          sourceId: String(sub.taskId),
+          stars: task.starReward,
+          reason: `Admin override star reward: ${task.title}`,
+          awardedByUid: actor.uid,
+          awardedByName: actor.displayName,
+        });
+        if (grantedStars) starsGranted = task.starReward;
+      }
+
+      if (sub.status !== 'approved') {
+        await db
+          .update(dailyTasks)
+          .set({ approvalsCount: sql`${dailyTasks.approvalsCount} + 1`, updatedAt: now })
+          .where(eq(dailyTasks.id, task.id));
+      }
+    }
+
+    const finalMarks = marksAwarded !== undefined ? marksAwarded : sub.marksAwarded;
+    await db
+      .update(dailyTaskSubmissions)
+      .set({
+        status: nextStatus,
+        marksAwarded: finalMarks,
+        reviewFeedback: feedback !== undefined ? feedback : sub.reviewFeedback,
+        reviewedByUid: actor.uid,
+        reviewedByName: actor.displayName,
+        reviewedAt: now,
+        xpAwarded: xpGranted,
+        starsAwarded: starsGranted,
+        xpAwardedAt: xpGranted > 0 ? sub.xpAwardedAt || now : sub.xpAwardedAt,
+        updatedAt: now,
+      })
+      .where(eq(dailyTaskSubmissions.id, subId));
+
+    await writeAuditLog({
+      action: 'OVERRIDE_SUBMISSION_STATUS',
+      entityType: 'daily_task_submission',
+      entityId: String(subId),
+      summary: `Overrode ${sub.userName}'s submission for "${task?.title || `Task #${sub.taskId}`}" from ${sub.status} to ${nextStatus}${finalMarks !== null ? ` (${finalMarks}/100)` : ''}`,
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      actorName: actor.displayName,
+    });
+
+    res.json({
+      ok: true,
+      status: nextStatus,
+      xpAwarded: xpGranted,
+      starsAwarded: starsGranted,
+      marksAwarded: finalMarks,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to override submission status.' });
   }
 });
 

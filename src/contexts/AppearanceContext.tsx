@@ -15,16 +15,21 @@ import {
   type RoleDefinitionDTO,
 } from '../db/permissions';
 import {
+  DEFAULT_DASHBOARD_FEATURE_FLAGS,
   fetchAppearanceConfig,
+  fetchDashboardFeatureFlags,
   fetchPublicRoleBadgeMap,
   fetchRoleDefinitions,
   syncCurrentUserToPostgres,
+  type DashboardFeatureFlagsDTO,
   type MyRbacInfo,
 } from '../lib/apiClient';
 import { useAuth } from './AuthContext';
 
 interface AppearanceContextValue {
   appearance: AppearanceConfigDTO;
+  featureFlags: DashboardFeatureFlagsDTO;
+  featureFlagsLoaded: boolean;
   roleDefs: RoleDefinitionDTO[];
   roleMap: Record<string, NavarasRoleKey>;
   myRbac: MyRbacInfo | null;
@@ -34,6 +39,7 @@ interface AppearanceContextValue {
   getRoleForUid: (uid?: string | null) => NavarasRoleKey;
   applyAppearanceToDom: (cfg: AppearanceConfigDTO) => void;
   refreshAppearance: () => Promise<void>;
+  refreshFeatureFlags: () => Promise<void>;
   refreshRoles: () => Promise<void>;
   refreshMyRbac: () => Promise<void>;
 }
@@ -67,6 +73,10 @@ function applyFontsAndTokens(cfg: AppearanceConfigDTO) {
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const { user, profile, isAdmin } = useAuth();
   const [appearance, setAppearance] = useState<AppearanceConfigDTO>(DEFAULT_APPEARANCE);
+  const [featureFlags, setFeatureFlags] = useState<DashboardFeatureFlagsDTO>(
+    DEFAULT_DASHBOARD_FEATURE_FLAGS
+  );
+  const [featureFlagsLoaded, setFeatureFlagsLoaded] = useState(false);
   const [roleDefs, setRoleDefs] = useState<RoleDefinitionDTO[]>(DEFAULT_ROLE_DEFINITIONS);
   const [roleMap, setRoleMap] = useState<Record<string, NavarasRoleKey>>({});
   const [myRbac, setMyRbac] = useState<MyRbacInfo | null>(null);
@@ -79,6 +89,17 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       applyFontsAndTokens(cfg);
     } catch {
       applyFontsAndTokens(DEFAULT_APPEARANCE);
+    }
+  }, []);
+
+  const refreshFeatureFlags = useCallback(async () => {
+    try {
+      const next = await fetchDashboardFeatureFlags();
+      setFeatureFlags(next);
+    } catch {
+      setFeatureFlags(DEFAULT_DASHBOARD_FEATURE_FLAGS);
+    } finally {
+      setFeatureFlagsLoaded(true);
     }
   }, []);
 
@@ -121,8 +142,9 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refreshAppearance();
+    refreshFeatureFlags();
     refreshRoles();
-  }, [refreshAppearance, refreshRoles]);
+  }, [refreshAppearance, refreshFeatureFlags, refreshRoles]);
 
   useEffect(() => {
     refreshMyRbac();
@@ -160,6 +182,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     <AppearanceContext.Provider
       value={{
         appearance,
+        featureFlags,
+        featureFlagsLoaded,
         roleDefs,
         roleMap,
         myRbac,
@@ -169,6 +193,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         getRoleForUid,
         applyAppearanceToDom: applyFontsAndTokens,
         refreshAppearance,
+        refreshFeatureFlags,
         refreshRoles,
         refreshMyRbac,
       }}

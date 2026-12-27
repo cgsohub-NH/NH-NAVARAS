@@ -84,16 +84,22 @@ export async function fetchSiteStats(): Promise<SiteStats> {
   }
 }
 
+function clampSiteInt(val: unknown): number {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(1000000, Math.max(0, Math.floor(n)));
+}
+
 export async function saveSiteStats(stats: SiteStats, adminUid: string): Promise<void> {
   const path = 'site_settings/main';
   try {
     await setDoc(doc(db, 'site_settings', 'main'), {
-      totalMembers: Math.max(0, Math.floor(stats.totalMembers)),
-      innovativeProjects: Math.max(0, Math.floor(stats.innovativeProjects)),
-      eventsOrganized: Math.max(0, Math.floor(stats.eventsOrganized)),
-      studentCollaborations: Math.max(0, Math.floor(stats.studentCollaborations)),
-      officialEmail: clampStr(stats.officialEmail, 200),
-      campusAddress: clampStr(stats.campusAddress, 300),
+      totalMembers: clampSiteInt(stats.totalMembers),
+      innovativeProjects: clampSiteInt(stats.innovativeProjects),
+      eventsOrganized: clampSiteInt(stats.eventsOrganized),
+      studentCollaborations: clampSiteInt(stats.studentCollaborations),
+      officialEmail: clampStr(stats.officialEmail || '', 200),
+      campusAddress: clampStr(stats.campusAddress || '', 300),
       tagline: clampStr(stats.tagline || 'Where Ideas Connect, Innovation Begins.', 160),
       footerDescription: clampStr(stats.footerDescription || '', 360),
       introVideoUrl: clampStr(stats.introVideoUrl || '', 300),
@@ -105,8 +111,8 @@ export async function saveSiteStats(stats: SiteStats, adminUid: string): Promise
       youtubeUrl: clampStr(stats.youtubeUrl || '', 300),
       seeded: Boolean(stats.seeded),
       updatedAt: serverTimestamp(),
-      updatedBy: adminUid,
-    }, { merge: true });
+      updatedBy: clampStr(adminUid, 128),
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -1363,40 +1369,65 @@ export async function deleteHiringRoleRequest(id: string): Promise<void> {
 export async function seedSampleDatabase(adminUid: string, _adminName: string): Promise<void> {
   const path = 'site_settings/main';
   try {
+    const teamCandidates = SAMPLE_TEAM.slice(0, 6);
+    const testimonialCandidates = SAMPLE_TESTIMONIALS;
+
+    const [teamSnaps, testimonialSnaps, currentStats] = await Promise.all([
+      Promise.all(teamCandidates.map((tm) => getDoc(doc(db, 'team', tm.id)))),
+      Promise.all(testimonialCandidates.map((ts) => getDoc(doc(db, 'testimonials', ts.id)))),
+      fetchSiteStats(),
+    ]);
+
     const batch = writeBatch(db);
 
-    SAMPLE_TEAM.slice(0, 6).forEach((tm) => {
+    teamCandidates.forEach((tm, idx) => {
+      if (teamSnaps[idx]?.exists()) return;
       batch.set(doc(db, 'team', tm.id), {
-        name: tm.name,
-        designation: tm.designation,
+        name: clampStr(tm.name, 120),
+        designation: clampStr(tm.designation, 120),
         group: tm.group,
-        department: tm.department,
-        bio: tm.bio || '',
-        linkedin: tm.linkedin || '',
-        github: tm.github || '',
-        initials: tm.initials || getInitials(tm.name),
-        order: tm.order,
+        department: clampStr(tm.department, 120),
+        bio: clampStr(tm.bio || '', 500),
+        linkedin: clampStr(tm.linkedin || '', 240),
+        github: clampStr(tm.github || '', 240),
+        initials: clampStr(tm.initials || getInitials(tm.name), 4),
+        order: clampSiteInt(tm.order),
         createdAt: serverTimestamp(),
       });
     });
 
-    SAMPLE_TESTIMONIALS.forEach((ts) => {
+    testimonialCandidates.forEach((ts, idx) => {
+      if (testimonialSnaps[idx]?.exists()) return;
       batch.set(doc(db, 'testimonials', ts.id), {
-        name: ts.name,
-        department: ts.department,
-        year: ts.year || '',
-        role: ts.role || 'Member',
-        quote: ts.quote,
-        initials: ts.initials || getInitials(ts.name),
+        name: clampStr(ts.name, 100),
+        department: clampStr(ts.department, 120),
+        year: clampStr(ts.year || '', 40),
+        role: clampStr(ts.role || 'Member', 100),
+        quote: clampStr(ts.quote, 600),
+        initials: clampStr(ts.initials || getInitials(ts.name), 4),
         createdAt: serverTimestamp(),
       });
     });
 
     batch.set(doc(db, 'site_settings', 'main'), {
-      ...DEFAULT_SITE_STATS,
+      totalMembers: clampSiteInt(currentStats.totalMembers),
+      innovativeProjects: clampSiteInt(currentStats.innovativeProjects),
+      eventsOrganized: clampSiteInt(currentStats.eventsOrganized),
+      studentCollaborations: clampSiteInt(currentStats.studentCollaborations),
+      officialEmail: clampStr(currentStats.officialEmail || DEFAULT_SITE_STATS.officialEmail, 200),
+      campusAddress: clampStr(currentStats.campusAddress || '', 300),
+      tagline: clampStr(currentStats.tagline || 'Where Ideas Connect, Innovation Begins.', 160),
+      footerDescription: clampStr(currentStats.footerDescription || '', 360),
+      introVideoUrl: clampStr(currentStats.introVideoUrl || '', 300),
+      githubUrl: clampStr(currentStats.githubUrl || '', 300),
+      xUrl: clampStr(currentStats.xUrl || '', 300),
+      discordUrl: clampStr(currentStats.discordUrl || '', 300),
+      linkedinUrl: clampStr(currentStats.linkedinUrl || DEFAULT_SITE_STATS.linkedinUrl || '', 300),
+      instagramUrl: clampStr(currentStats.instagramUrl || '', 300),
+      youtubeUrl: clampStr(currentStats.youtubeUrl || '', 300),
       seeded: true,
       updatedAt: serverTimestamp(),
-      updatedBy: adminUid,
+      updatedBy: clampStr(adminUid, 128),
     });
 
     await batch.commit();

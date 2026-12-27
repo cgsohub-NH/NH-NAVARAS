@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
+  Archive,
   Award,
   BarChart3,
   CheckCircle2,
@@ -15,7 +16,10 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
+  Search,
   Send,
+  ShieldAlert,
   Star,
   Target,
   Trash2,
@@ -45,6 +49,7 @@ import {
   duplicateDailyTaskApi,
   exportMissionsCsvApi,
   fetchAdminMissionsOverview,
+  overrideMissionSubmissionStatusApi,
   reviewMissionSubmissionApi,
   searchAdminStudents,
   setDailyTaskStatusApi,
@@ -70,6 +75,8 @@ import {
   SCHEDULE_MODE_OPTIONS,
   SEMESTER_OPTIONS,
   TARGET_SCOPE_OPTIONS,
+  TASK_CADENCE_LABEL_MAP,
+  TASK_CADENCE_OPTIONS,
   formatIstDateTime,
   type ScheduleMode,
   type TargetScope,
@@ -123,6 +130,8 @@ export function AdminDailyMissionsPanel() {
   const [difficulty, setDifficulty] = useState<MissionDifficulty>('Intermediate');
   const [xpReward, setXpReward] = useState<number>(DIFFICULTY_XP_MAP.Intermediate);
   const [starReward, setStarReward] = useState<number>(1);
+  const [rewardBadge, setRewardBadge] = useState('');
+  const [taskCadence, setTaskCadence] = useState<'daily' | 'weekly' | 'special'>('daily');
   const [maxAttempts, setMaxAttempts] = useState<number>(2);
   const [scheduleMode, setScheduleMode] = useState<ScheduleMode>('daily');
   const [weeklyDayKey, setWeeklyDayKey] = useState<string>('monday');
@@ -145,11 +154,18 @@ export function AdminDailyMissionsPanel() {
   const [refAttName, setRefAttName] = useState('');
   const [refAttUrl, setRefAttUrl] = useState('');
   const [attachments, setAttachments] = useState<TaskAttachmentRefDTO[]>([]);
-  const [lifecycleStatus, setLifecycleStatus] = useState<'draft' | 'scheduled' | 'published' | 'paused'>('published');
+  const [lifecycleStatus, setLifecycleStatus] = useState<'draft' | 'scheduled' | 'published' | 'completed' | 'expired' | 'paused' | 'archived'>('draft');
   const [isFeatured, setIsFeatured] = useState(false);
   const [notifyStudents, setNotifyStudents] = useState(true);
   const [savingTask, setSavingTask] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [taskListFilter, setTaskListFilter] = useState<'all' | 'active' | 'scheduled' | 'draft' | 'completed' | 'expired' | 'archived'>('all');
+  const [taskSearch, setTaskSearch] = useState('');
+  const [overrideSubId, setOverrideSubId] = useState<number | null>(null);
+  const [overrideStatus, setOverrideStatus] = useState<'pending' | 'submitted' | 'approved' | 'rejected'>('approved');
+  const [overrideMarks, setOverrideMarks] = useState('');
+  const [overrideFeedback, setOverrideFeedback] = useState('');
+  const [savingOverride, setSavingOverride] = useState(false);
 
   // Badge form state
   const [badgeTitle, setBadgeTitle] = useState('');
@@ -203,6 +219,8 @@ export function AdminDailyMissionsPanel() {
     setDifficulty('Intermediate');
     setXpReward(DIFFICULTY_XP_MAP.Intermediate);
     setStarReward(1);
+    setRewardBadge('');
+    setTaskCadence('daily');
     setMaxAttempts(2);
     setScheduleMode('daily');
     setWeeklyDayKey('monday');
@@ -222,7 +240,7 @@ export function AdminDailyMissionsPanel() {
     setAllowedFileTypes(['pdf', 'image', 'doc', 'zip']);
     setMaxFileSizeKb(2048);
     setAttachments([]);
-    setLifecycleStatus('published');
+    setLifecycleStatus('draft');
     setIsFeatured(false);
     setNotifyStudents(true);
   };
@@ -236,6 +254,8 @@ export function AdminDailyMissionsPanel() {
     setDifficulty(task.difficulty);
     setXpReward(task.xpReward);
     setStarReward(task.starReward || 0);
+    setRewardBadge(task.rewardBadge || '');
+    setTaskCadence(task.taskType || 'daily');
     setMaxAttempts(task.maxAttempts || 1);
     setScheduleMode(task.scheduleMode || 'daily');
     setWeeklyDayKey(task.weeklyDayKey || 'monday');
@@ -255,9 +275,7 @@ export function AdminDailyMissionsPanel() {
     setAllowedFileTypes(task.allowedFileTypes?.length ? task.allowedFileTypes : ['pdf', 'image', 'doc', 'zip']);
     setMaxFileSizeKb(task.maxFileSizeKb || 2048);
     setAttachments(task.attachments || []);
-    setLifecycleStatus(
-      task.lifecycleStatus === 'expired' ? 'published' : (task.lifecycleStatus as 'draft' | 'scheduled' | 'published' | 'paused')
-    );
+    setLifecycleStatus(task.lifecycleStatus || 'published');
     setIsFeatured(task.isFeatured);
     setNotifyStudents(false);
     setSubTab('tasks');
@@ -289,13 +307,11 @@ export function AdminDailyMissionsPanel() {
         difficulty,
         xpReward: Number(xpReward) || DIFFICULTY_XP_MAP[difficulty],
         starReward: Number(starReward) || 0,
+        rewardBadge: rewardBadge.trim(),
         maxAttempts: Math.max(1, Number(maxAttempts) || 1),
-        taskType: (scheduleMode === 'weekly' ? 'weekly' : scheduleMode === 'emergency' ? 'special' : 'daily') as
-          | 'daily'
-          | 'weekly'
-          | 'special',
+        taskType: taskCadence,
         scheduleMode,
-        weeklyDayKey: scheduleMode === 'weekly' ? weeklyDayKey : '',
+        weeklyDayKey: scheduleMode === 'weekly' || taskCadence === 'weekly' ? weeklyDayKey : '',
         targetScope,
         targetBranches,
         targetCollegeIds,
@@ -314,7 +330,7 @@ export function AdminDailyMissionsPanel() {
         allowLateSubmission,
         lateGraceMinutes: allowLateSubmission ? Number(lateGraceMinutes) || 0 : 0,
         lifecycleStatus,
-        isActive: lifecycleStatus !== 'draft' && lifecycleStatus !== 'paused',
+        isActive: lifecycleStatus === 'published' || lifecycleStatus === 'scheduled',
         isFeatured,
         notifyStudents,
       };
@@ -344,13 +360,51 @@ export function AdminDailyMissionsPanel() {
     }
   };
 
-  const handleTaskStatus = async (task: DailyTaskDTO, nextStatus: 'published' | 'paused') => {
+  const handleTaskStatus = async (
+    task: DailyTaskDTO,
+    nextStatus: 'draft' | 'scheduled' | 'published' | 'completed' | 'expired' | 'paused' | 'archived'
+  ) => {
     try {
       await setDailyTaskStatusApi(task.id, nextStatus);
-      showToast(nextStatus === 'paused' ? 'Task paused.' : 'Task published.', 'info');
+      const label =
+        nextStatus === 'archived'
+          ? 'Challenge archived (hidden from students).'
+          : nextStatus === 'completed'
+          ? 'Challenge marked completed.'
+          : nextStatus === 'draft'
+          ? 'Moved challenge to Draft (hidden from students).'
+          : nextStatus === 'paused'
+          ? 'Challenge paused.'
+          : 'Challenge published to students.';
+      showToast(label, 'info');
       await load();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Status update failed.', 'error');
+    }
+  };
+
+  const handleOpenOverride = (sub: AdminSubmissionDTO) => {
+    setOverrideSubId(sub.id);
+    setOverrideStatus(sub.status);
+    setOverrideMarks(sub.marksAwarded !== null && sub.marksAwarded !== undefined ? String(sub.marksAwarded) : '');
+    setOverrideFeedback(sub.reviewFeedback || '');
+  };
+
+  const handleSaveOverride = async (sub: AdminSubmissionDTO) => {
+    setSavingOverride(true);
+    try {
+      await overrideMissionSubmissionStatusApi(sub.id, {
+        status: overrideStatus,
+        marksAwarded: overrideMarks === '' ? null : Number(overrideMarks),
+        feedback: overrideFeedback.trim(),
+      });
+      setOverrideSubId(null);
+      showToast(`Submission status updated to ${overrideStatus}.`, 'success');
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not override status.', 'error');
+    } finally {
+      setSavingOverride(false);
     }
   };
 
@@ -474,6 +528,20 @@ export function AdminDailyMissionsPanel() {
       return true;
     });
   }, [overview, reviewFilter, reviewLateOnly, reviewBranchFilter, reviewCollegeFilter, reviewDateFilter]);
+
+  const filteredAdminTasks = useMemo(() => {
+    const q = taskSearch.trim().toLowerCase();
+    return (overview?.tasks || []).filter((t) => {
+      if (taskListFilter === 'active' && !(t.windowState === 'active' || t.windowState === 'late_window')) return false;
+      if (taskListFilter === 'scheduled' && t.windowState !== 'scheduled') return false;
+      if (taskListFilter === 'draft' && t.lifecycleStatus !== 'draft') return false;
+      if (taskListFilter === 'completed' && t.lifecycleStatus !== 'completed') return false;
+      if (taskListFilter === 'expired' && t.windowState !== 'expired') return false;
+      if (taskListFilter === 'archived' && t.lifecycleStatus !== 'archived') return false;
+      if (q && !`${t.title} ${t.category} ${t.rewardBadge || ''} ${t.targetBranches.join(' ')}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [overview?.tasks, taskListFilter, taskSearch]);
 
   const inputCls =
     'w-full rounded-xl border border-slate-700/80 bg-[#070D1F] px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-[#06B6D4] focus:outline-none';
@@ -807,13 +875,79 @@ export function AdminDailyMissionsPanel() {
                       </div>
                     </div>
                   ) : (
-                    sub.reviewFeedback && (
-                      <div className="pt-3 border-t border-slate-800/80 text-xs text-slate-400">
-                        <span className="font-semibold text-slate-200">{sub.reviewedByName || 'Reviewer'}</span>
-                        {sub.reviewedAt ? ` · ${formatIstDateTime(sub.reviewedAt)}` : ''}:{' '}
-                        <span className="text-slate-300">{sub.reviewFeedback}</span>
+                    <div className="pt-3 border-t border-slate-800/80 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                        <div>
+                          {sub.reviewFeedback ? (
+                            <>
+                              <span className="font-semibold text-slate-200">{sub.reviewedByName || 'Reviewer'}</span>
+                              {sub.reviewedAt ? ` · ${formatIstDateTime(sub.reviewedAt)}` : ''}:{' '}
+                              <span className="text-slate-300">{sub.reviewFeedback}</span>
+                            </>
+                          ) : (
+                            <span>No reviewer feedback recorded yet.</span>
+                          )}
+                        </div>
+                        {overview.canManageTasks && overrideSubId !== sub.id && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenOverride(sub)}
+                            className="btn-secondary px-3 py-1 text-[11px] inline-flex items-center gap-1"
+                          >
+                            <ShieldAlert className="w-3 h-3 text-[#FF9933]" />
+                            Override Result / Status
+                          </button>
+                        )}
                       </div>
-                    )
+
+                      {overrideSubId === sub.id && (
+                        <div className="rounded-xl border border-amber-500/30 bg-[#060B19]/80 p-3 flex flex-col lg:flex-row lg:items-center gap-2.5">
+                          <select
+                            value={overrideStatus}
+                            onChange={(e) => setOverrideStatus(e.target.value as 'pending' | 'submitted' | 'approved' | 'rejected')}
+                            className="rounded-xl border border-slate-700 bg-[#070D1F] px-3 py-2 text-xs text-white"
+                          >
+                            <option value="approved">Approved</option>
+                            <option value="rejected">Rejected / Needs Revision</option>
+                            <option value="submitted">Submitted (Pending Review)</option>
+                            <option value="pending">Pending (Reset)</option>
+                          </select>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={overrideMarks}
+                            onChange={(e) => setOverrideMarks(e.target.value)}
+                            placeholder="Marks /100"
+                            className="w-full lg:w-28 rounded-xl border border-slate-700/80 bg-[#070D1F] px-3 py-2 text-xs text-white font-mono"
+                          />
+                          <input
+                            type="text"
+                            value={overrideFeedback}
+                            onChange={(e) => setOverrideFeedback(e.target.value)}
+                            placeholder="Override feedback..."
+                            className={`${inputCls} flex-1`}
+                          />
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              disabled={savingOverride}
+                              onClick={() => handleSaveOverride(sub)}
+                              className="btn-mission-cyan px-3.5 py-2 text-xs"
+                            >
+                              {savingOverride ? 'Saving...' : 'Save Override'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setOverrideSubId(null)}
+                              className="btn-secondary px-3 py-2 text-xs"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               ))}
@@ -897,17 +1031,55 @@ export function AdminDailyMissionsPanel() {
                 <input type="number" min={1} max={10} value={maxAttempts} onChange={(e) => setMaxAttempts(Number(e.target.value))} className={`${inputCls} font-mono`} />
               </div>
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Status</label>
+                <label className="block text-xs text-slate-400 mb-1">Visibility / Status</label>
                 <select
                   value={lifecycleStatus}
-                  onChange={(e) => setLifecycleStatus(e.target.value as 'draft' | 'scheduled' | 'published' | 'paused')}
+                  onChange={(e) =>
+                    setLifecycleStatus(
+                      e.target.value as 'draft' | 'scheduled' | 'published' | 'completed' | 'expired' | 'paused' | 'archived'
+                    )
+                  }
                   className={inputCls}
                 >
-                  <option value="published">Publish</option>
+                  <option value="draft">Draft (Hidden)</option>
                   <option value="scheduled">Scheduled</option>
-                  <option value="draft">Draft</option>
+                  <option value="published">Active / Publish</option>
+                  <option value="completed">Completed</option>
+                  <option value="expired">Expired</option>
                   <option value="paused">Paused</option>
+                  <option value="archived">Archived (Hidden)</option>
                 </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">Cadence / Type</label>
+                <select
+                  value={taskCadence}
+                  onChange={(e) => {
+                    const next = e.target.value as 'daily' | 'weekly' | 'special';
+                    setTaskCadence(next);
+                    if (next === 'weekly') setScheduleMode('weekly');
+                    else if (next === 'special') setScheduleMode('emergency');
+                    else if (scheduleMode === 'weekly' || scheduleMode === 'emergency') setScheduleMode('daily');
+                  }}
+                  className={inputCls}
+                >
+                  {TASK_CADENCE_OPTIONS.map((c) => (
+                    <option key={c.key} value={c.key}>{c.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">Optional Reward / Certificate Badge</label>
+                <input
+                  value={rewardBadge}
+                  onChange={(e) => setRewardBadge(e.target.value)}
+                  maxLength={100}
+                  placeholder="e.g. Bharat Innovator Certificate"
+                  className={inputCls}
+                />
               </div>
             </div>
 
@@ -920,7 +1092,7 @@ export function AdminDailyMissionsPanel() {
                   ))}
                 </select>
               </div>
-              {scheduleMode === 'weekly' && (
+              {(scheduleMode === 'weekly' || taskCadence === 'weekly') && (
                 <div>
                   <label className="block text-xs text-slate-400 mb-1">Weekday Theme</label>
                   <select value={weeklyDayKey} onChange={(e) => setWeeklyDayKey(e.target.value)} className={inputCls}>
@@ -1219,80 +1391,166 @@ export function AdminDailyMissionsPanel() {
 
           {/* Task List */}
           <div className="xl:col-span-6 space-y-3">
-            {tasks.map((task) => (
-              <div key={task.id} className="rounded-2xl mission-glass-card p-5 space-y-3 border border-slate-700/50">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
-                      <span
-                        className={
-                          task.windowState === 'active'
-                            ? 'text-[#10B981] font-semibold'
-                            : task.windowState === 'scheduled'
-                            ? 'text-sky-300 font-semibold'
-                            : task.windowState === 'late_window'
-                            ? 'text-[#FF9933] font-semibold'
-                            : 'text-slate-400 font-semibold'
-                        }
-                      >
-                        {task.windowState.replace('_', ' ').toUpperCase()}
-                      </span>
-                      <span>· {task.category}</span>
-                      <span className="font-mono text-[#FF9933]">+{task.xpReward} XP</span>
-                      {task.starReward > 0 && (
-                        <span className="font-mono text-amber-300 inline-flex items-center gap-0.5">
-                          <Star className="w-3 h-3 fill-amber-300" />+{task.starReward}
+            <div className="rounded-2xl mission-glass-card p-3.5 space-y-2.5">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={taskSearch}
+                  onChange={(e) => setTaskSearch(e.target.value)}
+                  placeholder="Search challenges by title, track, badge, or branch..."
+                  className="w-full rounded-xl border border-slate-700/80 bg-[#070D1F] pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-[#06B6D4] focus:outline-none"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: `All (${tasks.length})` },
+                    { id: 'active', label: `Active (${summary.activeTasks})` },
+                    { id: 'scheduled', label: `Scheduled (${summary.scheduledTasks})` },
+                    { id: 'draft', label: `Draft (${summary.draftTasks || 0})` },
+                    { id: 'completed', label: `Completed (${summary.completedTasks || 0})` },
+                    { id: 'expired', label: `Expired (${summary.expiredTasks || 0})` },
+                    { id: 'archived', label: `Archived (${summary.archivedTasks || 0})` },
+                  ] as const
+                ).map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setTaskListFilter(chip.id)}
+                    data-active={taskListFilter === chip.id ? 'true' : 'false'}
+                    className="btn-chip px-2.5 py-1 text-[11px]"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredAdminTasks.length === 0 ? (
+              <div className="rounded-2xl mission-glass-card p-8 text-center text-xs text-slate-400">
+                No challenges match the selected status filter. Create a new challenge on the left to get started.
+              </div>
+            ) : (
+              filteredAdminTasks.map((task) => (
+                <div key={task.id} className="rounded-2xl mission-glass-card p-5 space-y-3 border border-slate-700/50">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+                        <span
+                          className={
+                            task.windowState === 'active'
+                              ? 'text-[#10B981] font-semibold'
+                              : task.windowState === 'completed'
+                              ? 'text-emerald-300 font-semibold'
+                              : task.windowState === 'scheduled'
+                              ? 'text-sky-300 font-semibold'
+                              : task.windowState === 'late_window'
+                              ? 'text-[#FF9933] font-semibold'
+                              : task.windowState === 'archived'
+                              ? 'text-slate-500 font-semibold'
+                              : 'text-slate-400 font-semibold'
+                          }
+                        >
+                          {task.windowState.replace('_', ' ').toUpperCase()}
                         </span>
+                        <span>· {TASK_CADENCE_LABEL_MAP[task.taskType] || 'Daily'}</span>
+                        <span>· {task.category}</span>
+                        <span className="font-mono text-[#FF9933]">+{task.xpReward} XP</span>
+                        {task.starReward > 0 && (
+                          <span className="font-mono text-amber-300 inline-flex items-center gap-0.5">
+                            <Star className="w-3 h-3 fill-amber-300" />+{task.starReward}
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="mt-1 text-base font-bold text-white">{task.title}</h4>
+                      <p className="mt-1 text-xs text-slate-400 line-clamp-2">{task.description}</p>
+                      {task.rewardBadge && (
+                        <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-amber-200">
+                          <Award className="w-3 h-3 text-[#FF9933]" /> {task.rewardBadge}
+                        </p>
                       )}
                     </div>
-                    <h4 className="mt-1 text-base font-bold text-white">{task.title}</h4>
-                    <p className="mt-1 text-xs text-slate-400 line-clamp-2">{task.description}</p>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button onClick={() => handleEditTask(task)} className="btn-icon h-8 w-8" title="Edit task">
-                      <Pencil className="w-3.5 h-3.5 text-[#06B6D4]" />
-                    </button>
-                    <button onClick={() => handleDuplicateTask(task)} className="btn-icon h-8 w-8" title="Duplicate task">
-                      <Copy className="w-3.5 h-3.5 text-amber-300" />
-                    </button>
-                    {confirmDeleteId === task.id ? (
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => handleDeleteTask(task.id)}
-                          className="rounded-full bg-rose-600 hover:bg-rose-500 text-white px-2.5 py-1 text-[11px] font-semibold"
-                        >
-                          Delete
-                        </button>
-                        <button onClick={() => setConfirmDeleteId(null)} className="text-[11px] text-slate-400 px-1">
-                          No
-                        </button>
-                      </div>
-                    ) : (
-                      <button onClick={() => setConfirmDeleteId(task.id)} className="btn-icon h-8 w-8 text-rose-400" title="Delete task">
-                        <Trash2 className="w-3.5 h-3.5" />
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button onClick={() => handleEditTask(task)} className="btn-icon h-8 w-8" title="Edit challenge">
+                        <Pencil className="w-3.5 h-3.5 text-[#06B6D4]" />
                       </button>
-                    )}
+                      <button onClick={() => handleDuplicateTask(task)} className="btn-icon h-8 w-8" title="Duplicate as draft">
+                        <Copy className="w-3.5 h-3.5 text-amber-300" />
+                      </button>
+                      {task.lifecycleStatus === 'archived' ? (
+                        <button onClick={() => handleTaskStatus(task, 'draft')} className="btn-icon h-8 w-8" title="Restore to Draft">
+                          <RotateCcw className="w-3.5 h-3.5 text-emerald-400" />
+                        </button>
+                      ) : (
+                        <button onClick={() => handleTaskStatus(task, 'archived')} className="btn-icon h-8 w-8" title="Archive (hide from students)">
+                          <Archive className="w-3.5 h-3.5 text-slate-300" />
+                        </button>
+                      )}
+                      {confirmDeleteId === task.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => handleDeleteTask(task.id)}
+                            className="rounded-full bg-rose-600 hover:bg-rose-500 text-white px-2.5 py-1 text-[11px] font-semibold"
+                          >
+                            Delete
+                          </button>
+                          <button onClick={() => setConfirmDeleteId(null)} className="text-[11px] text-slate-400 px-1">
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <button onClick={() => setConfirmDeleteId(task.id)} className="btn-icon h-8 w-8 text-rose-400" title="Delete permanently">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/70 text-[11px] text-slate-400">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
-                    <span>{task.submissionsCount} sent</span>
-                    <span className="text-[#10B981]">{task.approvalsCount} approved</span>
-                    <span className="font-sans capitalize text-slate-300">
-                      Target: {task.targetBranches.length ? task.targetBranches.join(', ') : task.targetScope}
-                    </span>
-                    <LiveCountdown task={task} serverOffsetMs={serverOffsetMs} compact />
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/70 text-[11px] text-slate-400">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
+                      <span>{task.submissionsCount} sent</span>
+                      <span className="text-[#10B981]">{task.approvalsCount} approved</span>
+                      <span className="font-sans capitalize text-slate-300">
+                        Target: {task.targetBranches.length ? task.targetBranches.join(', ') : task.targetScope === 'all' ? 'All / Common' : task.targetScope}
+                      </span>
+                      <LiveCountdown task={task} serverOffsetMs={serverOffsetMs} compact />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {task.lifecycleStatus === 'published' ? (
+                        <>
+                          <button
+                            onClick={() => handleTaskStatus(task, 'completed')}
+                            className="btn-secondary px-2.5 py-1 text-[11px]"
+                          >
+                            Mark Completed
+                          </button>
+                          <button
+                            onClick={() => handleTaskStatus(task, 'draft')}
+                            className="btn-secondary px-2.5 py-1 text-[11px]"
+                          >
+                            Move to Draft
+                          </button>
+                        </>
+                      ) : task.lifecycleStatus === 'archived' ? (
+                        <button
+                          onClick={() => handleTaskStatus(task, 'draft')}
+                          className="btn-secondary px-2.5 py-1 text-[11px]"
+                        >
+                          Restore Draft
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handleTaskStatus(task, 'published')}
+                          className="btn-mission-green px-3 py-1 text-[11px]"
+                        >
+                          Publish
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <button
-                    onClick={() => handleTaskStatus(task, task.isActive ? 'paused' : 'published')}
-                    className="btn-secondary px-3 py-1 text-[11px]"
-                  >
-                    {task.isActive ? 'Pause' : 'Publish'}
-                  </button>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       )}

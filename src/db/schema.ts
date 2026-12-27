@@ -110,6 +110,15 @@ export const memberIdSettings = pgTable('member_id_settings', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
+export const dashboardFeatureFlags = pgTable('dashboard_feature_flags', {
+  id: text('id').primaryKey(),
+  showLevelXpCard: boolean('show_level_xp_card').notNull().default(false),
+  showEarningsWalletCard: boolean('show_earnings_wallet_card').notNull().default(false),
+  showRecommendedOpportunities: boolean('show_recommended_opportunities').notNull().default(false),
+  updatedByUid: text('updated_by_uid').default(''),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
 export const memberIdEvents = pgTable(
   'member_id_events',
   {
@@ -806,6 +815,7 @@ export const dailyTasks = pgTable(
     difficulty: text('difficulty').notNull().default('Beginner'), // 'Beginner' | 'Intermediate' | 'Advanced' | 'Expert' | 'Weekly'
     xpReward: integer('xp_reward').notNull().default(10),
     starReward: integer('star_reward').notNull().default(0),
+    rewardBadge: text('reward_badge').notNull().default(''),
     maxAttempts: integer('max_attempts').notNull().default(1),
     taskType: text('task_type').notNull().default('daily'), // 'daily' | 'weekly' | 'special'
     scheduleMode: text('schedule_mode').notNull().default('daily'), // 'once' | 'daily' | 'weekly' | 'monthly' | 'emergency'
@@ -830,7 +840,7 @@ export const dailyTasks = pgTable(
     deadlineAt: timestamp('deadline_at'),
     allowLateSubmission: boolean('allow_late_submission').notNull().default(false),
     lateGraceMinutes: integer('late_grace_minutes').notNull().default(0),
-    lifecycleStatus: text('lifecycle_status').notNull().default('published'), // 'draft' | 'scheduled' | 'published' | 'paused' | 'expired'
+    lifecycleStatus: text('lifecycle_status').notNull().default('published'), // 'draft' | 'scheduled' | 'published' | 'completed' | 'expired' | 'paused' | 'archived'
     isActive: boolean('is_active').notNull().default(true),
     isFeatured: boolean('is_featured').notNull().default(false),
     submissionsCount: integer('submissions_count').notNull().default(0),

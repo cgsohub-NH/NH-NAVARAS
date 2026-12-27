@@ -18,7 +18,6 @@ import {
   fetchEcosystemMeta,
   saveMyPersona,
   type CompetitionDTO,
-  type LearningCourseDTO,
   type PersonaDTO,
 } from '../../lib/ecosystemClient';
 import type { PageRoute } from '../../types';
@@ -39,7 +38,6 @@ interface DashboardState {
     monetizationTier: string;
   } | null;
   completionPct: number;
-  recommendedCourses: LearningCourseDTO[];
   recommendedOpportunities: {
     id: number;
     title: string;
@@ -307,35 +305,7 @@ export function EcosystemDashboardWidget({ onNavigate }: EcosystemDashboardWidge
       </div>
 
       {/* Recommendations Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recommended Courses */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F162B] p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#080B16] dark:text-white flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-[#FF9933]" /> Recommended Learning
-            </h3>
-            <button onClick={() => onNavigate('/learn')} className="text-xs font-semibold text-[#000080] dark:text-[#FF9933] inline-flex items-center gap-1 hover:underline">
-              Explore <ArrowRight className="w-3 h-3" />
-            </button>
-          </div>
-          {data.recommendedCourses.length === 0 ? (
-            <p className="text-xs text-slate-500">New courses and study notes are being curated.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {data.recommendedCourses.slice(0, 3).map((c) => (
-                <div key={c.id} className="rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-[#080B16]/70 p-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#080B16] dark:text-white truncate">{c.title}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{c.category} · {c.level} · {c.durationMinutes} min</p>
-                  </div>
-                  <span className="text-[11px] font-mono font-bold text-[#138808] dark:text-emerald-400 shrink-0">
-                    {c.priceInr > 0 ? `₹${c.priceInr}` : 'Free'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
         {/* Career Opportunities */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F162B] p-5 space-y-3">

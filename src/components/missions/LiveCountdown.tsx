@@ -28,6 +28,20 @@ export function LiveCountdown({ task, serverOffsetMs = 0, compact = false }: Liv
       </span>
     );
   }
+  if (win.state === 'archived') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+        <Clock className="w-3.5 h-3.5 shrink-0" /> Archived
+      </span>
+    );
+  }
+  if (win.state === 'completed') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#10B981]">
+        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Completed
+      </span>
+    );
+  }
   if (win.state === 'paused') {
     return (
       <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-300">

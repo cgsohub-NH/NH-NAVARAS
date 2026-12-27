@@ -120,9 +120,23 @@ export const DEFAULT_BRANCH_DEFINITIONS = [
   },
 ] as const;
 
+export const TASK_CADENCE_OPTIONS = [
+  { key: 'daily', label: 'Daily' },
+  { key: 'weekly', label: 'Weekly Championship' },
+  { key: 'special', label: 'Event Sprint' },
+] as const;
+
+export const TASK_CADENCE_LABEL_MAP: Record<string, string> = {
+  daily: 'Daily',
+  weekly: 'Weekly Championship',
+  special: 'Event Sprint',
+};
+
 export type TaskWindowState =
   | 'draft'
   | 'paused'
+  | 'archived'
+  | 'completed'
   | 'scheduled'
   | 'active'
   | 'late_window'
@@ -234,6 +248,48 @@ export function computeTaskWindowState(task: TaskScheduleLike, nowMs = Date.now(
       secondsUntilStart,
       secondsUntilDeadline,
       secondsUntilLateClose,
+      isLateWindow: false,
+      canSubmit: false,
+    };
+  }
+
+  if (task.lifecycleStatus === 'archived') {
+    return {
+      state: 'archived',
+      startAtIso,
+      deadlineAtIso,
+      lateDeadlineAtIso,
+      secondsUntilStart: 0,
+      secondsUntilDeadline: 0,
+      secondsUntilLateClose: 0,
+      isLateWindow: false,
+      canSubmit: false,
+    };
+  }
+
+  if (task.lifecycleStatus === 'completed') {
+    return {
+      state: 'completed',
+      startAtIso,
+      deadlineAtIso,
+      lateDeadlineAtIso,
+      secondsUntilStart: 0,
+      secondsUntilDeadline: 0,
+      secondsUntilLateClose: 0,
+      isLateWindow: false,
+      canSubmit: false,
+    };
+  }
+
+  if (task.lifecycleStatus === 'expired') {
+    return {
+      state: 'expired',
+      startAtIso,
+      deadlineAtIso,
+      lateDeadlineAtIso,
+      secondsUntilStart: 0,
+      secondsUntilDeadline: 0,
+      secondsUntilLateClose: 0,
       isLateWindow: false,
       canSubmit: false,
     };

@@ -1,4 +1,5 @@
 import { authFetch } from './apiClient';
+import { auth } from './firebase';
 import type { PaymentRecordDTO, PaymentStatus } from './workforceClient';
 
 export type EarningCategory =
@@ -145,7 +146,9 @@ async function readJson<T>(res: Response): Promise<T> {
 }
 
 export async function fetchEarningOpportunities(category = 'all'): Promise<EarningOpportunityDTO[]> {
-  const res = await fetch(`/api/earning/opportunities?category=${encodeURIComponent(category)}`);
+  await auth.authStateReady();
+  const url = `/api/earning/opportunities?category=${encodeURIComponent(category)}`;
+  const res = auth.currentUser ? await authFetch(url) : await fetch(url);
   const data = await readJson<{ opportunities: EarningOpportunityDTO[] }>(res);
   return data.opportunities || [];
 }
@@ -193,7 +196,9 @@ export async function claimDailyLoginXp(): Promise<{
 }
 
 export async function fetchRecommendedOpportunities(): Promise<RecommendedOpportunitiesResponse> {
-  const res = await fetch('/api/dashboard/recommended');
+  await auth.authStateReady();
+  const url = '/api/dashboard/recommended';
+  const res = auth.currentUser ? await authFetch(url) : await fetch(url);
   return readJson<RecommendedOpportunitiesResponse>(res);
 }
 

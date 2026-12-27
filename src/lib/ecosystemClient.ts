@@ -163,7 +163,6 @@ export async function fetchEcosystemDashboard() {
       monetizationTier: string;
     } | null;
     completionPct: number;
-    recommendedCourses: LearningCourseDTO[];
     recommendedOpportunities: { id: number; title: string; opportunityType: string; location: string; compensation: string }[];
     trendingProjects: { id: number; title: string; category: string; ownerName: string; likesCount: number }[];
     upcomingCompetitions: CompetitionDTO[];
