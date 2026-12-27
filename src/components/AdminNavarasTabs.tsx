@@ -88,6 +88,7 @@ export function AdminNavarasTabs({
   const [certLabel, setCertLabel] = useState(
     `${new Date().toLocaleString('en-IN', { month: 'long', year: 'numeric' })}`
   );
+  const [certCampaign, setCertCampaign] = useState('CGSO-HUB');
   const [issuing, setIssuing] = useState(false);
 
   // ---- XP Ledger ----
@@ -353,8 +354,8 @@ export function AdminNavarasTabs({
       }
       setIssuing(true);
       try {
-        const res = await issueTop5Certificates(top5Candidates, certPeriod, certLabel, adminUid, adminName);
-        onNotify(`Issued ${res.certIds.length} certificates (Snapshot ${res.snapshotId}).`, 'success');
+        const res = await issueTop5Certificates(top5Candidates, certPeriod, certLabel, adminUid, adminName, certCampaign);
+        onNotify(`Issued ${res.certIds.length} ${certCampaign || 'CGSO-HUB'} certificates (Snapshot ${res.snapshotId}).`, 'success');
         loadSection();
       } catch {
         onNotify('Failed to issue certificates.', 'error');
@@ -367,11 +368,11 @@ export function AdminNavarasTabs({
       <div className="space-y-6">
         <div>
           <h2 className="text-xl font-bold text-[#080B16] dark:text-white">Top 5 Leaderboard Certificates</h2>
-          <p className="text-xs text-slate-500">Freezes an immutable Top 5 snapshot and issues QR-verifiable PDF certificates.</p>
+          <p className="text-xs text-slate-400">Freezes an immutable Top 5 snapshot and issues QR-verifiable PDF certificates under your campaign.</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-6 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-2xl border border-slate-800 bg-[#0C1224] p-6 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <select value={certPeriod} onChange={(e) => setCertPeriod(e.target.value as CertificatePeriodType)} className={inputCls}>
               {CERT_PERIODS.map((p) => (
                 <option key={p.id} value={p.id}>{p.label}</option>
@@ -382,6 +383,13 @@ export function AdminNavarasTabs({
               onChange={(e) => setCertLabel(e.target.value)}
               placeholder="Cycle label (e.g., Spring 2027)"
               className={`sm:col-span-2 ${inputCls}`}
+            />
+            <input
+              value={certCampaign}
+              onChange={(e) => setCertCampaign(e.target.value)}
+              maxLength={60}
+              placeholder="Campaign (e.g., CGSO-HUB)"
+              className={inputCls}
             />
           </div>
 
@@ -424,7 +432,12 @@ export function AdminNavarasTabs({
                 <tr key={c.certId}>
                   <td className="px-4 py-2.5 font-mono text-[#000080] dark:text-[#FF9933]">{c.certId}</td>
                   <td className="px-4 py-2.5 font-semibold text-[#080B16] dark:text-white">{c.studentName}</td>
-                  <td className="px-4 py-2.5 text-slate-500">#{c.rank} · {c.periodLabel}</td>
+                  <td className="px-4 py-2.5 text-slate-400">
+                    #{c.rank} · {c.periodLabel}{' '}
+                    <span className="ml-1 inline-block rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">
+                      {c.campaign || 'CGSO-HUB'}
+                    </span>
+                  </td>
                   <td className="px-4 py-2.5 capitalize">{c.status}</td>
                   <td className="px-4 py-2.5 flex items-center gap-2">
                     <button onClick={() => downloadCertificatePdf(c)} className="text-[#000080] dark:text-cyan-400" title="Download PDF">

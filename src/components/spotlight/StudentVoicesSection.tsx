@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Quote } from 'lucide-react';
-import { TricolorDivider } from '../TricolorDivider';
 import { fetchRankDirectory } from '../../lib/dailyMissionsClient';
 import type { RankDirectoryEntry } from '../../lib/rankSystem';
 import type { StudentStory, StudentStoryCategory } from '../../types';
@@ -104,7 +103,7 @@ export function StudentVoicesSection({
         }}
       />
 
-      <TricolorDivider className="h-[2px]" />
+      <div className="h-[2px] w-full bg-gradient-to-r from-[#FF9933]/60 via-[#8B5CF6]/60 to-[#06B6D4]/60" />
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 lg:py-24">
         {/* Section Header + Category Filter Controls */}

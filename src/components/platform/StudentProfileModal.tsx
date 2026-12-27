@@ -8,8 +8,6 @@ import {
   ExternalLink,
   Flame,
   FolderGit2,
-  Github,
-  Globe,
   Linkedin,
   Pencil,
   ShieldCheck,
@@ -109,10 +107,8 @@ export function StudentProfileModal({
 
   const displayName = profile?.displayName || fallbackName || 'Innovator';
   const hasPhoto = Boolean(profile?.photoDataUrl && !imgFailed);
-  const githubUrl = toSafeHttpUrl(profile?.github);
   const linkedinUrl = toSafeHttpUrl(profile?.linkedin);
-  const portfolioUrl = toSafeHttpUrl(profile?.portfolio);
-  const hasSocials = Boolean(githubUrl || linkedinUrl || portfolioUrl);
+  const hasSocials = Boolean(linkedinUrl);
 
   const levelNumber = rankProfile ? rankProfile.order : Math.max(1, Math.floor(totalXp / 250) + 1);
   const rankTitle = rankProfile?.displayTitle || 'Bronze I';
@@ -237,16 +233,6 @@ export function StudentProfileModal({
                 {/* Social links */}
                 {hasSocials && (
                   <div className="w-full pt-4 border-t border-white/10 flex flex-wrap justify-center gap-2">
-                    {githubUrl && (
-                      <a
-                        href={githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 hover:border-cyan-400/60 px-3 py-1.5 text-[11px] text-slate-200 hover:text-cyan-200"
-                      >
-                        <Github className="w-3.5 h-3.5" /> GitHub
-                      </a>
-                    )}
                     {linkedinUrl && (
                       <a
                         href={linkedinUrl}
@@ -255,16 +241,6 @@ export function StudentProfileModal({
                         className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 hover:border-cyan-400/60 px-3 py-1.5 text-[11px] text-slate-200 hover:text-cyan-200"
                       >
                         <Linkedin className="w-3.5 h-3.5" /> LinkedIn
-                      </a>
-                    )}
-                    {portfolioUrl && (
-                      <a
-                        href={portfolioUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 hover:border-amber-300/60 px-3 py-1.5 text-[11px] text-slate-200 hover:text-amber-200"
-                      >
-                        <Globe className="w-3.5 h-3.5" /> Portfolio
                       </a>
                     )}
                   </div>

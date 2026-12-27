@@ -9,6 +9,7 @@ import type { ProjectItem } from '../types';
 
 interface ProjectsPageProps {
   projects: ProjectItem[];
+  loading?: boolean;
   initialCategory?: string;
   isSample: boolean;
   onSelectProject: (project: ProjectItem) => void;
@@ -17,8 +18,9 @@ interface ProjectsPageProps {
 
 export function ProjectsPage({
   projects,
+  loading = false,
   initialCategory = 'All',
-  isSample,
+  isSample: _isSample,
   onSelectProject,
   onSubmitNewProject,
 }: ProjectsPageProps) {
@@ -106,22 +108,40 @@ export function ProjectsPage({
         </div>
       </div>
 
-      {isSample && (
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Displaying curated sample projects until approved submissions are published in Firestore.
-        </p>
-      )}
-
-      {filtered.length === 0 ? (
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-label="Loading projects">
+          {[0, 1, 2].map((skeleton) => (
+            <div
+              key={skeleton}
+              className="rounded-2xl border border-slate-800 bg-[#0C1224] overflow-hidden animate-pulse"
+            >
+              <div className="aspect-[4/3] bg-slate-800/70" />
+              <div className="p-6 space-y-3">
+                <div className="h-3 w-28 rounded bg-slate-800" />
+                <div className="h-5 w-3/4 rounded bg-slate-800" />
+                <div className="h-3 w-full rounded bg-slate-800/80" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F162B] p-12 text-center">
-          <p className="text-base font-semibold text-[#0B1020] dark:text-white mb-1">No projects match this filter</p>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">Try another category or submit your own project to showcase it.</p>
-          <button
-            onClick={() => { setCategory('All'); setSearch(''); }}
-            className="btn-secondary px-5 py-2 text-xs"
-          >
-            Reset Filters
-          </button>
+          <p className="text-base font-semibold text-[#0B1020] dark:text-white mb-1">
+            {projects.length === 0 ? 'No approved projects published yet' : 'No projects match this filter'}
+          </p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">
+            {projects.length === 0
+              ? 'Submitted projects appear here once reviewed and published by campus admins.'
+              : 'Try another category or submit your own project to showcase it.'}
+          </p>
+          {projects.length > 0 && (
+            <button
+              onClick={() => { setCategory('All'); setSearch(''); }}
+              className="btn-secondary px-5 py-2 text-xs"
+            >
+              Reset Filters
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -129,9 +149,14 @@ export function ProjectsPage({
             <article
               key={project.id}
               onClick={() => onSelectProject(project)}
-              className="navaras-card-interactive group cursor-pointer rounded-2xl border border-white/75 dark:border-slate-700/70 navaras-flag-card overflow-hidden flex flex-col hover:border-[#FF9933]/65 shadow-xl"
+              className="navaras-card-interactive group cursor-pointer rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0C1224] overflow-hidden flex flex-col hover:border-[#FF9933]/65 shadow-xl"
             >
-              <MediaFrame assetKey={project.thumbnailKey} alt={project.title} aspectClass="aspect-[4/3]" />
+              <MediaFrame
+                imageUrl={project.imageUrl}
+                alt={project.title}
+                placeholderLabel={project.category}
+                aspectClass="aspect-[4/3]"
+              />
               <div className="p-6 flex-1 flex flex-col">
                 <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-2">
                   <span>{project.category}</span>

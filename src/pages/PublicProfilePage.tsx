@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ExternalLink, Github, Globe, Linkedin, UserX } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Linkedin, UserX } from 'lucide-react';
 import { safeUrl } from '../lib/constants';
 import { useAppearance } from '../contexts/AppearanceContext';
 import {
@@ -83,9 +83,7 @@ export function PublicProfilePage({ uid, onBack, onSelectProject }: PublicProfil
     );
   }
 
-  const githubUrl = safeUrl(profile.github);
   const linkedinUrl = safeUrl(profile.linkedin);
-  const portfolioUrl = safeUrl(profile.portfolio);
   const xp = Math.max(verifiedRank?.totalXp || 0, (profile.xpTotal || 0) + projects.length * 50);
 
   return (
@@ -125,7 +123,7 @@ export function PublicProfilePage({ uid, onBack, onSelectProject }: PublicProfil
       )}
 
       {/* Bio, Links & Skills */}
-      {(profile.bio || githubUrl || linkedinUrl || portfolioUrl || (profile.skills && profile.skills.length > 0)) && (
+      {(profile.bio || linkedinUrl || (profile.skills && profile.skills.length > 0)) && (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#101629] p-6 sm:p-8 space-y-5">
           {profile.bio && (
             <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
@@ -133,38 +131,16 @@ export function PublicProfilePage({ uid, onBack, onSelectProject }: PublicProfil
             </p>
           )}
 
-          {(githubUrl || linkedinUrl || portfolioUrl) && (
+          {linkedinUrl && (
             <div className="flex flex-wrap items-center gap-4">
-              {githubUrl && (
-                <a
-                  href={githubUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#8B5CF6]"
-                >
-                  <Github className="w-4 h-4" /> GitHub
-                </a>
-              )}
-              {linkedinUrl && (
-                <a
-                  href={linkedinUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#06B6D4]"
-                >
-                  <Linkedin className="w-4 h-4" /> LinkedIn
-                </a>
-              )}
-              {portfolioUrl && (
-                <a
-                  href={portfolioUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#EC4899]"
-                >
-                  <Globe className="w-4 h-4" /> Portfolio
-                </a>
-              )}
+              <a
+                href={linkedinUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#06B6D4]"
+              >
+                <Linkedin className="w-4 h-4" /> LinkedIn
+              </a>
             </div>
           )}
 

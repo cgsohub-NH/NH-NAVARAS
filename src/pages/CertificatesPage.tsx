@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Award, CheckCircle2, Download, ExternalLink, Search, ShieldCheck } from 'lucide-react';
+import { Award, CheckCircle2, Download, ExternalLink, Lock, Search, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { fetchUserCertificates } from '../lib/navarasService';
 import { downloadCertificatePdf, generateCertificateQrDataUrl } from '../lib/certificatePdf';
-import { AshokaChakraMotif } from '../components/AshokaChakraMotif';
-import { TricolorDivider } from '../components/TricolorDivider';
 import type { CertificateItem, PageRoute } from '../types';
 
 export function CertificatesPage({
@@ -53,18 +51,20 @@ export function CertificatesPage({
   };
 
   return (
-    <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-10">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 rounded-2xl navaras-flag-card border border-white/75 dark:border-slate-700/70 p-6 sm:p-8 shadow-xl">
+    <div className="relative z-10 min-h-[75vh] bg-[#080B16]">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-10">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 rounded-2xl border border-slate-800 bg-[#0C1224] p-6 sm:p-8 shadow-xl">
         <div>
-          <TricolorDivider className="w-20 mb-4 rounded-full" />
           <p className="text-xs font-semibold uppercase tracking-widest text-[#FF9933] mb-2">
-            Verified Achievements
+            {user ? 'Verified Achievements · CGSO-HUB Campaign' : 'Verified Achievements'}
           </p>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#080B16] dark:text-white">
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
             Official Certificates
           </h1>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
-            Top 5 leaderboard achievers receive cryptographically traceable PDF certificates with scannable QR verification.
+          <p className="mt-2 text-sm text-slate-300 max-w-2xl">
+            {user
+              ? 'Top 5 leaderboard achievers receive cryptographically traceable PDF certificates under the NAVARAS "CGSO-HUB" campaign with scannable QR verification.'
+              : 'Sign in with your student account to view campaign certification tiers and issued credentials.'}
           </p>
         </div>
 
@@ -82,7 +82,7 @@ export function CertificatesPage({
               value={verifyInput}
               onChange={(e) => setVerifyInput(e.target.value)}
               placeholder="Verify Certificate ID..."
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0D1326] pl-9 pr-3 py-2 text-sm font-mono text-[#080B16] dark:text-white"
+              className="w-full rounded-lg border border-slate-700 bg-[#080B16] pl-9 pr-3 py-2 text-sm font-mono text-white"
             />
           </div>
           <button
@@ -94,34 +94,38 @@ export function CertificatesPage({
         </form>
       </div>
 
-      {/* Rank Tier Reference */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        {[
-          { rank: 1, title: 'Outstanding Innovator', accent: 'border-t-[#FF9933]' },
-          { rank: 2, title: 'Excellence in Innovation', accent: 'border-t-[#000080]' },
-          { rank: 3, title: 'Emerging Innovator', accent: 'border-t-[#138808]' },
-          { rank: 4, title: 'Innovation Contributor', accent: 'border-t-slate-400' },
-          { rank: 5, title: 'Active Innovator', accent: 'border-t-slate-400' },
-        ].map((item) => (
-          <div
-            key={item.rank}
-            className={`rounded-xl border border-slate-200 dark:border-slate-800 border-t-2 ${item.accent} bg-white dark:bg-[#0D1326] p-4`}
-          >
-            <p className="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">RANK #{item.rank}</p>
-            <p className="mt-1 text-sm font-semibold text-[#080B16] dark:text-white leading-snug">{item.title}</p>
-          </div>
-        ))}
-      </div>
+      {/* Rank Tier Reference — signed-in students only */}
+      {user && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          {[
+            { rank: 1, title: 'Outstanding Innovator', accent: 'border-t-[#FF9933]' },
+            { rank: 2, title: 'Excellence in Innovation', accent: 'border-t-[#06B6D4]' },
+            { rank: 3, title: 'Emerging Innovator', accent: 'border-t-[#10B981]' },
+            { rank: 4, title: 'Innovation Contributor', accent: 'border-t-slate-400' },
+            { rank: 5, title: 'Active Innovator', accent: 'border-t-slate-400' },
+          ].map((item) => (
+            <div
+              key={item.rank}
+              className={`rounded-xl border border-slate-800 border-t-2 ${item.accent} bg-[#0C1224] p-4`}
+            >
+              <p className="text-[11px] font-mono font-bold text-slate-400">RANK #{item.rank}</p>
+              <p className="mt-1 text-sm font-semibold text-white leading-snug">{item.title}</p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* User Certificates */}
       {!user ? (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-12 text-center">
-          <Award className="w-10 h-10 text-[#FF9933] mx-auto mb-3" />
-          <h3 className="text-lg font-semibold text-[#080B16] dark:text-white mb-1">
-            Sign in to view your certificates
+        <div className="rounded-2xl border border-slate-800 bg-[#0C1224] p-12 text-center shadow-xl">
+          <div className="mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-700 bg-[#111827] text-[#FF9933]">
+            <Lock className="w-5 h-5" />
+          </div>
+          <h3 className="text-xl font-bold text-white mb-2">
+            Please Log In to Access Opportunities &amp; Events
           </h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">
-            Already have a Certificate ID? Use the verification box above anytime without signing in.
+          <p className="text-sm text-slate-400 max-w-md mx-auto mb-6">
+            Sign in to view your earned certificates and campaign certification tiers. Already have a Certificate ID? Verify it above anytime.
           </p>
           <button
             onClick={() => onNavigate('/auth')}
@@ -153,9 +157,9 @@ export function CertificatesPage({
           {certs.map((cert) => (
             <div
               key={cert.certId}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] overflow-hidden shadow-sm"
+              className="rounded-2xl border border-slate-800 bg-[#0C1224] overflow-hidden shadow-sm"
             >
-              <TricolorDivider />
+              <div className="h-1 bg-gradient-to-r from-[#FF9933] via-[#8B5CF6] to-[#06B6D4]" />
               <div className="p-6 space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -166,7 +170,7 @@ export function CertificatesPage({
                       {cert.rankTitle}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {cert.periodLabel} · Issued {cert.issuedDateLabel}
+                      {cert.campaign || 'CGSO-HUB'} · {cert.periodLabel} · Issued {cert.issuedDateLabel}
                     </p>
                   </div>
                   <span
@@ -230,16 +234,10 @@ export function CertificatesPage({
             className="w-full max-w-3xl rounded-xl overflow-hidden bg-white text-[#080B16] shadow-2xl border-4 border-[#080B16]"
             onClick={(e) => e.stopPropagation()}
           >
-            <TricolorDivider className="h-2" />
+            <div className="h-2 bg-gradient-to-r from-[#FF9933] via-[#8B5CF6] to-[#06B6D4]" />
             <div className="relative p-8 sm:p-12 text-center">
-              <AshokaChakraMotif
-                size={220}
-                opacity={0.08}
-                color="#000080"
-                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
-              />
               <div className="relative space-y-4">
-                <AshokaChakraMotif size={36} opacity={0.95} color="#000080" className="mx-auto" />
+                <Award className="w-9 h-9 text-[#080B16] mx-auto" />
                 <p className="text-xs font-bold tracking-widest uppercase text-[#080B16]">
                   NAVARAS · Campus Innovators
                 </p>
@@ -259,7 +257,7 @@ export function CertificatesPage({
                   {previewCert.rankTitle}
                 </div>
                 <p className="text-xs text-slate-600 max-w-md mx-auto">
-                  For securing Rank #{previewCert.rank} with {previewCert.points.toLocaleString()} verified XP in {previewCert.periodLabel}.
+                  For securing Rank #{previewCert.rank} with {previewCert.points.toLocaleString()} verified XP in {previewCert.periodLabel} under the NAVARAS &ldquo;{previewCert.campaign || 'CGSO-HUB'}&rdquo; campaign.
                 </p>
 
                 <div className="pt-6 mt-6 border-t border-slate-200 flex items-center justify-between text-left gap-4">
@@ -300,10 +298,11 @@ export function CertificatesPage({
                 </div>
               </div>
             </div>
-            <TricolorDivider className="h-2" />
+            <div className="h-2 bg-gradient-to-r from-[#FF9933] via-[#8B5CF6] to-[#06B6D4]" />
           </div>
         </div>
       )}
+    </div>
     </div>
   );
 }

@@ -26,6 +26,18 @@ import {
   writeAuditLog,
 } from './src/db/service.ts';
 import {
+  approveMemberIdForUser,
+  autoAssignMemberIdIfMissing,
+  getMemberIdSettings,
+  issueMemberIdForUser,
+  listMemberIdEvents,
+  listMemberIdRegistry,
+  reassignMemberIdForUser,
+  revokeMemberIdForUser,
+  saveMemberIdSettings,
+  setMemberIdLockForUser,
+} from './src/db/memberIdService.ts';
+import {
   hasPermission,
   requireAnyPermission,
   requireAuth,
@@ -88,6 +100,23 @@ app.get('/api/users/roles', async (_req, res) => {
   }
 });
 
+// Public non-PII Member ID format metadata (e.g., NHR-2026-*******)
+app.get('/api/member-ids/format', async (_req, res) => {
+  try {
+    const cfg = await getMemberIdSettings();
+    res.json({
+      format: {
+        prefix: cfg.prefix,
+        year: cfg.year,
+        suffixLength: cfg.suffixLength,
+        mask: cfg.mask,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to load ID format.' });
+  }
+});
+
 // ---- Authenticated User Sync ----
 app.post('/api/auth/sync', requireAuth, async (req: AuthRequest, res) => {
   try {
@@ -97,16 +126,18 @@ app.post('/api/auth/sync', requireAuth, async (req: AuthRequest, res) => {
       email: req.user!.email || '',
       emailVerified: Boolean(req.user!.email_verified),
       displayName: typeof body.displayName === 'string' ? body.displayName : undefined,
-      memberId: typeof body.memberId === 'string' ? body.memberId : undefined,
       branch: typeof body.branch === 'string' ? body.branch : undefined,
       yearOfStudy: typeof body.yearOfStudy === 'string' ? body.yearOfStudy : undefined,
       photoDataUrl: typeof body.photoDataUrl === 'string' ? body.photoDataUrl : undefined,
       xpTotal: typeof body.xpTotal === 'number' ? body.xpTotal : undefined,
     });
+    const issued = await autoAssignMemberIdIfMissing(updated.uid);
     const roleDef = await getRoleDefinition(updated.roleKey);
     res.json({
       user: {
         uid: updated.uid,
+        memberId: issued.memberId,
+        memberIdStatus: issued.memberIdStatus,
         roleKey: updated.roleKey,
         roleLabel: roleDef.label,
         accountStatus: updated.accountStatus,
@@ -129,18 +160,20 @@ app.put('/api/appearance', requireAuth, requirePermission('manage_appearance'), 
       action: 'UPDATE_APPEARANCE',
       entityType: 'appearance',
       entityId: 'global',
-      summary: 'Updated global website appearance & tricolor branding settings',
+      summary: 'Updated global website appearance, visual variant & branding settings',
       actorUid: req.platformUser!.uid,
       actorEmail: req.platformUser!.email,
       actorName: req.platformUser!.displayName,
       previousValue: JSON.stringify({
         primaryColor: previous.primaryColor,
         headingFont: previous.headingFont,
+        visualVariant: previous.visualVariant,
         showTricolorAnimation: previous.showTricolorAnimation,
       }),
       nextValue: JSON.stringify({
         primaryColor: appearance.primaryColor,
         headingFont: appearance.headingFont,
+        visualVariant: appearance.visualVariant,
         showTricolorAnimation: appearance.showTricolorAnimation,
       }),
     });
@@ -206,6 +239,12 @@ app.put('/api/roles/:roleKey/permissions', requireAuth, requirePermission('manag
   }
 });
 
+// Strip private PII (enrollment/rollNumber, phone) from general admin user list responses
+function stripPrivatePiiForList<T extends { phone?: string | null; rollNumber?: string | null }>(row: T) {
+  const { phone: _phone, rollNumber: _roll, ...safe } = row;
+  return safe;
+}
+
 // ---- Admin User & Role Management ----
 app.get(
   '/api/admin/users',
@@ -214,7 +253,7 @@ app.get(
   async (_req: AuthRequest, res) => {
     try {
       const users = await listPlatformUsers();
-      res.json({ users });
+      res.json({ users: users.map(stripPrivatePiiForList) });
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to list users.' });
     }
@@ -236,7 +275,6 @@ app.post(
           email: typeof raw.email === 'string' && raw.email.trim() ? raw.email.trim() : `${raw.uid.trim()}@member.navaras`,
           emailVerified: Boolean(raw.verified),
           displayName: typeof raw.displayName === 'string' ? raw.displayName : undefined,
-          memberId: typeof raw.memberId === 'string' ? raw.memberId : undefined,
           branch: typeof raw.branch === 'string' ? raw.branch : undefined,
           yearOfStudy: typeof raw.yearOfStudy === 'string' ? raw.yearOfStudy : undefined,
           photoDataUrl: typeof raw.photoDataUrl === 'string' ? raw.photoDataUrl : undefined,
@@ -244,9 +282,157 @@ app.post(
         });
       }
       const users = await listPlatformUsers();
-      res.json({ users });
+      res.json({ users: users.map(stripPrivatePiiForList) });
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to sync directory.' });
+    }
+  }
+);
+
+// ---- Admin Unique Member ID Lifecycle & Rules ----
+app.get(
+  '/api/admin/member-ids',
+  requireAuth,
+  requireAnyPermission(['view_users', 'manage_users', 'verify_students', 'manage_settings']),
+  async (_req: AuthRequest, res) => {
+    try {
+      const [config, members, events] = await Promise.all([
+        getMemberIdSettings(),
+        listMemberIdRegistry(),
+        listMemberIdEvents(80),
+      ]);
+      res.json({ config, members, events });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to load Member ID registry.' });
+    }
+  }
+);
+
+app.put(
+  '/api/admin/member-ids/config',
+  requireAuth,
+  requireAnyPermission(['manage_users', 'manage_settings']),
+  async (req: AuthRequest, res) => {
+    try {
+      const actor = req.platformUser!;
+      const body = (req.body || {}) as Record<string, unknown>;
+      const config = await saveMemberIdSettings(
+        {
+          prefix: typeof body.prefix === 'string' ? body.prefix : undefined,
+          year: body.year !== undefined ? Number(body.year) : undefined,
+          suffixLength: body.suffixLength !== undefined ? Number(body.suffixLength) : undefined,
+          autoIssueOnSignup:
+            typeof body.autoIssueOnSignup === 'boolean' ? body.autoIssueOnSignup : undefined,
+          lockManualOverrides:
+            typeof body.lockManualOverrides === 'boolean' ? body.lockManualOverrides : undefined,
+        },
+        { uid: actor.uid, email: actor.email, displayName: actor.displayName }
+      );
+      res.json({ config });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid Member ID configuration.' });
+    }
+  }
+);
+
+app.post(
+  '/api/admin/member-ids/:uid/issue',
+  requireAuth,
+  requireAnyPermission(['manage_users', 'verify_students']),
+  async (req: AuthRequest, res) => {
+    try {
+      const actor = req.platformUser!;
+      const targetUid = String(req.params.uid || '').trim();
+      const member = await issueMemberIdForUser({
+        targetUid,
+        reason: typeof req.body?.reason === 'string' ? req.body.reason : undefined,
+        actor: { uid: actor.uid, email: actor.email, displayName: actor.displayName },
+      });
+      res.json({ member });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Failed to issue Member ID.' });
+    }
+  }
+);
+
+app.post(
+  '/api/admin/member-ids/:uid/approve',
+  requireAuth,
+  requireAnyPermission(['manage_users', 'verify_students']),
+  async (req: AuthRequest, res) => {
+    try {
+      const actor = req.platformUser!;
+      const targetUid = String(req.params.uid || '').trim();
+      const member = await approveMemberIdForUser({
+        targetUid,
+        reason: typeof req.body?.reason === 'string' ? req.body.reason : undefined,
+        actor: { uid: actor.uid, email: actor.email, displayName: actor.displayName },
+      });
+      res.json({ member });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Failed to approve Member ID.' });
+    }
+  }
+);
+
+app.post(
+  '/api/admin/member-ids/:uid/revoke',
+  requireAuth,
+  requireAnyPermission(['manage_users', 'verify_students']),
+  async (req: AuthRequest, res) => {
+    try {
+      const actor = req.platformUser!;
+      const targetUid = String(req.params.uid || '').trim();
+      const member = await revokeMemberIdForUser({
+        targetUid,
+        reason: typeof req.body?.reason === 'string' ? req.body.reason : undefined,
+        actor: { uid: actor.uid, email: actor.email, displayName: actor.displayName },
+      });
+      res.json({ member });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Failed to revoke Member ID.' });
+    }
+  }
+);
+
+app.post(
+  '/api/admin/member-ids/:uid/reassign',
+  requireAuth,
+  requirePermission('manage_users'),
+  async (req: AuthRequest, res) => {
+    try {
+      const actor = req.platformUser!;
+      const targetUid = String(req.params.uid || '').trim();
+      const customMemberId = typeof req.body?.customMemberId === 'string' ? req.body.customMemberId : '';
+      const member = await reassignMemberIdForUser({
+        targetUid,
+        customMemberId,
+        reason: typeof req.body?.reason === 'string' ? req.body.reason : undefined,
+        actor: { uid: actor.uid, email: actor.email, displayName: actor.displayName },
+      });
+      res.json({ member });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Failed to reassign Member ID.' });
+    }
+  }
+);
+
+app.patch(
+  '/api/admin/member-ids/:uid/lock',
+  requireAuth,
+  requirePermission('manage_users'),
+  async (req: AuthRequest, res) => {
+    try {
+      const actor = req.platformUser!;
+      const targetUid = String(req.params.uid || '').trim();
+      const member = await setMemberIdLockForUser({
+        targetUid,
+        locked: Boolean(req.body?.locked),
+        actor: { uid: actor.uid, email: actor.email, displayName: actor.displayName },
+      });
+      res.json({ member });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Failed to update lock status.' });
     }
   }
 );

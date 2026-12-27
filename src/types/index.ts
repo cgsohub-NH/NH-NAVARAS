@@ -56,7 +56,7 @@ export type TeamGroup =
   | 'Marketing Team'
   | 'Student Coordinators';
 
-export type ProjectStatus = 'pending' | 'approved' | 'rejected';
+export type ProjectStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 
 export type OpportunityCategory =
   | 'Internship'
@@ -100,9 +100,7 @@ export interface UserProfile {
   bio?: string;
   skills?: string[];
   interests?: string[];
-  github?: string;
   linkedin?: string;
-  portfolio?: string;
   initials?: string;
   avatarColor?: string;
   xpTotal?: number;
@@ -138,6 +136,9 @@ export interface EventItem {
   venue: string;
   description: string;
   bannerKey?: string;
+  imageUrl?: string;
+  displayOrder?: number;
+  published?: boolean;
   capacity: number;
   registeredCount: number;
   organizer?: string;
@@ -172,6 +173,8 @@ export interface ProjectItem {
   githubUrl?: string;
   demoUrl?: string;
   thumbnailKey?: string;
+  imageUrl?: string;
+  displayOrder?: number;
   status: ProjectStatus;
   featured: boolean;
   likesCount: number;
@@ -418,8 +421,11 @@ export interface SiteStats {
   officialEmail: string;
   campusAddress: string;
   tagline?: string;
+  footerDescription?: string;
   introVideoUrl?: string;
   githubUrl?: string;
+  xUrl?: string;
+  discordUrl?: string;
   linkedinUrl?: string;
   instagramUrl?: string;
   youtubeUrl?: string;
@@ -515,6 +521,7 @@ export interface CertificateItem {
   points: number;
   periodType: CertificatePeriodType;
   periodLabel: string;
+  campaign?: string;
   issuedDateLabel: string;
   issuedByUid: string;
   issuedByName: string;
@@ -584,9 +591,7 @@ export interface StudentStory {
   linkedUserUid?: string;
   memberStatus?: string;
   verified?: boolean;
-  githubUrl?: string;
   linkedinUrl?: string;
-  portfolioUrl?: string;
   instagramUrl?: string;
   published: boolean;
   featured: boolean;
@@ -596,10 +601,74 @@ export interface StudentStory {
   updatedAt?: unknown;
 }
 
+export interface CommunityGroup {
+  id: string;
+  name: string;
+  cadence: string;
+  focus: string;
+  memberCount: number;
+  active: boolean;
+  displayOrder: number;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type HiringRoleType = 'internship' | 'live_project' | 'paid_task' | 'fellowship' | 'full_time';
+export type HiringPayoutStatus = 'unverified' | 'approved_budget' | 'milestone_based' | 'completed';
+export type HiringRoleStatus = 'pending' | 'approved' | 'rejected';
+
+export interface HiringRoleRequest {
+  id: string;
+  title: string;
+  organization: string;
+  roleType: HiringRoleType;
+  workMode: OpportunityMode;
+  compensationLabel?: string;
+  payoutStatus: HiringPayoutStatus;
+  skills?: string[];
+  description: string;
+  applyUrl?: string;
+  submittedByUid: string;
+  submittedByName: string;
+  status: HiringRoleStatus;
+  featured: boolean;
+  adminNote?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface CmsSectionConfig {
+  sectionKey: string;
+  isVisible: boolean;
+  isRemoved: boolean;
+  eyebrowText: string;
+  headingText: string;
+  descriptionText: string;
+  primaryCtaLabel: string;
+  secondaryCtaLabel: string;
+  requireStudentLogin: boolean;
+  updatedBy?: string;
+  updatedAt?: unknown;
+}
+
 export interface AuditLog {
   id: string;
   action: string;
-  entityType: 'user' | 'branch' | 'idea' | 'certificate' | 'xp' | 'story' | 'snapshot' | 'system';
+  entityType:
+    | 'user'
+    | 'branch'
+    | 'idea'
+    | 'certificate'
+    | 'xp'
+    | 'story'
+    | 'snapshot'
+    | 'community_group'
+    | 'hiring_request'
+    | 'cms_section'
+    | 'project'
+    | 'event'
+    | 'system';
   entityId: string;
   summary: string;
   actorUid: string;

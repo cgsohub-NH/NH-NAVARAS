@@ -204,7 +204,15 @@ create table if not exists public.events (
   category text not null default 'Workshops',
   status text not null default 'upcoming' check (status in ('upcoming', 'ongoing', 'past')),
   event_date text not null default '',
+  event_time text not null default '',
   venue text not null default '',
+  organizer text not null default '',
+  capacity integer not null default 60 check (capacity >= 1),
+  registered_count integer not null default 0 check (registered_count >= 0),
+  image_url text not null default '',
+  display_order integer not null default 0 check (display_order >= 0),
+  published boolean not null default false,
+  featured boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -302,6 +310,8 @@ create table if not exists public.projects (
   repo_url text not null default '',
   demo_url text not null default '',
   cover_storage_path text not null default '',
+  image_url text not null default '',
+  display_order integer not null default 0 check (display_order >= 0),
   attachment_storage_path text not null default '',
   status text not null default 'pending' check (status in ('draft', 'pending', 'approved', 'rejected')),
   featured boolean not null default false,
@@ -589,3 +599,109 @@ drop policy if exists "Users upload own task submissions" on storage.objects;
 create policy "Users upload own task submissions" on storage.objects for insert to authenticated with check (bucket_id = 'task-submissions' and (storage.foldername(name))[1] = auth.uid()::text);
 drop policy if exists "Owners and admins delete task submissions" on storage.objects;
 create policy "Owners and admins delete task submissions" on storage.objects for delete to authenticated using (bucket_id = 'task-submissions' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_navaras_admin()));
+
+-- -----------------------------------------------------------------------------
+-- 12. COMMUNITY GROUPS, HIRING ROLE REQUESTS & CGSO-HUB CAMPAIGN CERTIFICATES
+-- -----------------------------------------------------------------------------
+alter table public.certificates add column if not exists campaign text not null default 'CGSO-HUB';
+
+create table if not exists public.community_groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(trim(name)) >= 2),
+  focus text not null check (char_length(trim(focus)) >= 5),
+  cadence text not null default '',
+  lead_name text not null default '',
+  members_count integer not null default 0 check (members_count >= 0),
+  display_order integer not null default 0 check (display_order >= 0),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists community_groups_updated_at_trg on public.community_groups;
+create trigger community_groups_updated_at_trg
+  before update on public.community_groups
+  for each row execute function public.set_updated_at();
+
+alter table public.community_groups enable row level security;
+drop policy if exists "Authenticated view active community groups" on public.community_groups;
+create policy "Authenticated view active community groups" on public.community_groups for select to authenticated using (active = true or public.is_navaras_admin());
+drop policy if exists "Admins manage community groups" on public.community_groups;
+create policy "Admins manage community groups" on public.community_groups for all to authenticated using (public.is_navaras_admin()) with check (public.is_navaras_admin());
+
+create table if not exists public.hiring_role_requests (
+  id uuid primary key default gen_random_uuid(),
+  organization_name text not null check (char_length(trim(organization_name)) >= 2),
+  role_title text not null check (char_length(trim(role_title)) >= 3),
+  role_type text not null default 'internship' check (role_type in ('internship', 'live_project', 'full_time', 'part_time', 'fellowship')),
+  description text not null check (char_length(trim(description)) >= 10),
+  skills text[] not null default '{}',
+  compensation_label text not null default '',
+  location text not null default 'Remote',
+  apply_url text not null default '',
+  deadline text not null default '',
+  payout_status text not null default 'unverified' check (payout_status in ('unverified', 'approved_budget', 'milestone_based', 'completed')),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  featured boolean not null default false,
+  admin_notes text not null default '',
+  partner_uid uuid not null references auth.users (id) on delete cascade,
+  partner_name text not null default '',
+  partner_email text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists hiring_role_requests_status_idx on public.hiring_role_requests (status);
+create index if not exists hiring_role_requests_partner_idx on public.hiring_role_requests (partner_uid);
+
+drop trigger if exists hiring_role_requests_updated_at_trg on public.hiring_role_requests;
+create trigger hiring_role_requests_updated_at_trg
+  before update on public.hiring_role_requests
+  for each row execute function public.set_updated_at();
+
+create or replace function public.protect_hiring_role_privileged_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or public.is_navaras_admin() then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    new.status := 'pending';
+    new.featured := false;
+    new.payout_status := 'unverified';
+    new.admin_notes := '';
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE' then
+    new.status := 'pending';
+    new.featured := old.featured;
+    new.payout_status := old.payout_status;
+    new.admin_notes := old.admin_notes;
+    return new;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists protect_hiring_role_privileged_trg on public.hiring_role_requests;
+create trigger protect_hiring_role_privileged_trg
+  before insert or update on public.hiring_role_requests
+  for each row execute function public.protect_hiring_role_privileged_fields();
+
+alter table public.hiring_role_requests enable row level security;
+drop policy if exists "Authenticated view approved or own hiring roles" on public.hiring_role_requests;
+create policy "Authenticated view approved or own hiring roles" on public.hiring_role_requests for select to authenticated using (status = 'approved' or auth.uid() = partner_uid or public.is_navaras_admin());
+drop policy if exists "Partners create pending hiring role requests" on public.hiring_role_requests;
+create policy "Partners create pending hiring role requests" on public.hiring_role_requests for insert to authenticated with check (auth.uid() = partner_uid or public.is_navaras_admin());
+drop policy if exists "Owners or admins update hiring role requests" on public.hiring_role_requests;
+create policy "Owners or admins update hiring role requests" on public.hiring_role_requests for update to authenticated using ((auth.uid() = partner_uid and status in ('pending', 'rejected')) or public.is_navaras_admin()) with check ((auth.uid() = partner_uid and status = 'pending') or public.is_navaras_admin());
+drop policy if exists "Owners or admins delete hiring role requests" on public.hiring_role_requests;
+create policy "Owners or admins delete hiring role requests" on public.hiring_role_requests for delete to authenticated using ((auth.uid() = partner_uid and status <> 'approved') or public.is_navaras_admin());
+

@@ -595,8 +595,9 @@ export function ProjectDetailModal({
       >
         <div className="relative">
           <MediaFrame
-            assetKey={project.thumbnailKey}
+            imageUrl={project.imageUrl}
             alt={project.title}
+            placeholderLabel={project.category}
             aspectClass="aspect-[21/9]"
             overlayClassName="absolute inset-0 bg-gradient-to-t from-[#0B1020]/90 via-[#0B1020]/30 to-transparent"
           />

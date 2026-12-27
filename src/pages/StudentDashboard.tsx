@@ -190,9 +190,7 @@ export function StudentDashboard({
   const [bio, setBio] = useState('');
   const [skills, setSkills] = useState('');
   const [interests, setInterests] = useState('');
-  const [github, setGithub] = useState('');
   const [linkedin, setLinkedin] = useState('');
-  const [portfolio, setPortfolio] = useState('');
   const [isPublic, setIsPublic] = useState(true);
   const [phone, setPhone] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
@@ -281,9 +279,7 @@ export function StudentDashboard({
       setBio(profile.bio || '');
       setSkills((profile.skills || []).join(', '));
       setInterests((profile.interests || []).join(', '));
-      setGithub(profile.github || '');
       setLinkedin(profile.linkedin || '');
-      setPortfolio(profile.portfolio || '');
       setIsPublic(Boolean(profile.isPublic));
     }
     if (privateInfo) {
@@ -323,7 +319,7 @@ export function StudentDashboard({
     { label: 'Academic Year', done: Boolean(profile?.yearOfStudy?.trim()) },
     { label: 'Bio / Intro', done: Boolean(profile?.bio?.trim()) },
     { label: 'Skills', done: Boolean(profile?.skills && profile.skills.length > 0) },
-    { label: 'Social / Portfolio Link', done: Boolean(profile?.github || profile?.linkedin || profile?.portfolio) },
+    { label: 'LinkedIn URL', done: Boolean(profile?.linkedin) },
     { label: 'Verified Account', done: Boolean(user.emailVerified) },
   ];
   const completionPct = Math.round(
@@ -387,9 +383,7 @@ export function StudentDashboard({
           bio,
           skills: parseCsvList(skills, 15),
           interests: parseCsvList(interests, 15),
-          github,
           linkedin,
-          portfolio,
           isPublic,
         },
         {
@@ -550,9 +544,10 @@ export function StudentDashboard({
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span>{profile?.branch || profile?.department || 'Campus Member'}</span>
                 {profile?.yearOfStudy && <span>· {profile.yearOfStudy}</span>}
-                {profile?.memberId && (
+                {(myRbac?.memberId || profile?.memberId) && (
                   <span className="font-mono text-xs text-[#000080] dark:text-[#FF9933]">
-                    · ID: {profile.memberId}
+                    · ID: {myRbac?.memberId || profile?.memberId}
+                    {myRbac?.memberIdStatus === 'revoked' ? ' (Revoked)' : ''}
                   </span>
                 )}
                 <span className="text-cyan-600 dark:text-cyan-300 font-medium">
@@ -659,7 +654,7 @@ export function StudentDashboard({
             branch={profile?.branch || profile?.department}
             yearOfStudy={profile?.yearOfStudy}
             roleKey={myRbac?.roleKey || getRoleForUid(user.uid)}
-            memberId={profile?.memberId}
+            memberId={myRbac?.memberId || profile?.memberId}
             totalXp={Math.max(profile?.xpTotal || 0, verifiedRankProfile?.totalXp || 0)}
             completedTasks={Math.max(profile?.completedTasksCount || 0, verifiedRankProfile?.completedTasks || 0)}
             projectsCount={Math.max(myProjects.length, verifiedRankProfile?.projectsCount || 0)}
@@ -842,7 +837,7 @@ export function StudentDashboard({
                 </button>
               </div>
               <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
-                <p>Member ID: <strong className="font-mono text-[#080B16] dark:text-white">{profile?.memberId || 'Assigned on sync'}</strong></p>
+                <p>Member ID: <strong className="font-mono text-[#080B16] dark:text-white">{myRbac?.memberId || profile?.memberId || 'Pending Admin Issue'}</strong>{myRbac?.memberIdStatus ? <span className="ml-1.5 text-[11px] uppercase tracking-wider text-slate-400">({myRbac.memberIdStatus})</span> : null}</p>
                 <p>College: <strong className="text-[#080B16] dark:text-white">{profile?.college || 'Not set'}</strong></p>
                 <p>Branch: <strong className="text-[#080B16] dark:text-white">{profile?.branch || profile?.department || 'Not set'}</strong></p>
                 <p>Course / Sem: <strong className="text-[#080B16] dark:text-white">{profile?.courseName || '—'}{profile?.currentSemester ? ` · ${profile.currentSemester}` : ''}</strong></p>
@@ -1324,7 +1319,8 @@ export function StudentDashboard({
               <h2 className="text-base font-semibold text-[#080B16] dark:text-white">My Registration Details & Profile</h2>
             </div>
             <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-              Member ID: <strong className="text-[#000080] dark:text-[#FF9933]">{profile?.memberId || 'Pending'}</strong>
+              Member ID: <strong className="text-[#000080] dark:text-[#FF9933]">{myRbac?.memberId || profile?.memberId || 'Pending'}</strong>
+              {myRbac?.memberIdStatus ? <span className="ml-1.5 uppercase text-[10px] text-slate-400">({myRbac.memberIdStatus})</span> : null}
             </div>
           </div>
 
@@ -1423,29 +1419,23 @@ export function StudentDashboard({
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Short Bio</label>
               <textarea rows={3} maxLength={600} value={bio} onChange={(e) => setBio(e.target.value)} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#080B16] px-3.5 py-2 text-sm text-[#080B16] dark:text-white" />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Skills (comma separated)</label>
-              <input value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="React, Python, CAD" className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#080B16] px-3.5 py-2 text-sm text-[#080B16] dark:text-white" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Interests (comma separated)</label>
-              <input value={interests} onChange={(e) => setInterests(e.target.value)} placeholder="AI, Robotics, Design" className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#080B16] px-3.5 py-2 text-sm text-[#080B16] dark:text-white" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Department Label</label>
-              <input value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="Optional display label" className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#080B16] px-3.5 py-2 text-sm text-[#080B16] dark:text-white" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">GitHub URL</label>
-              <input value={github} onChange={(e) => setGithub(e.target.value)} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#080B16] px-3.5 py-2 text-sm text-[#080B16] dark:text-white" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">LinkedIn URL</label>
-              <input value={linkedin} onChange={(e) => setLinkedin(e.target.value)} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#080B16] px-3.5 py-2 text-sm text-[#080B16] dark:text-white" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Portfolio URL</label>
-              <input value={portfolio} onChange={(e) => setPortfolio(e.target.value)} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#080B16] px-3.5 py-2 text-sm text-[#080B16] dark:text-white" />
+            <div className="sm:col-span-2 lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Skills (comma separated)</label>
+                <input value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="React, Python, CAD" className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#080B16] px-3.5 py-2 text-sm text-[#080B16] dark:text-white" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Interests (comma separated)</label>
+                <input value={interests} onChange={(e) => setInterests(e.target.value)} placeholder="AI, Robotics, Design" className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#080B16] px-3.5 py-2 text-sm text-[#080B16] dark:text-white" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Department Label</label>
+                <input value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="Optional display label" className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#080B16] px-3.5 py-2 text-sm text-[#080B16] dark:text-white" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">LinkedIn URL</label>
+                <input value={linkedin} onChange={(e) => setLinkedin(e.target.value)} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#080B16] px-3.5 py-2 text-sm text-[#080B16] dark:text-white" />
+              </div>
             </div>
           </div>
 

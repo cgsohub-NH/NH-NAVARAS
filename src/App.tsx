@@ -3,7 +3,6 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider, useToast } from './contexts/ToastContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AppearanceProvider, useAppearance } from './contexts/AppearanceContext';
-import { IndianFlagBackdrop } from './components/IndianFlagBackdrop';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BrandLogo } from './components/BrandLogo';
 import { Navbar } from './components/Navbar';
@@ -56,10 +55,11 @@ import {
   fetchSiteStats,
   fetchTeam,
   fetchUserRegistrations,
+  fetchVisibleCmsSectionsForStudent,
   updateProject,
 } from './lib/firestoreService';
 import { fetchPublishedStudentStories } from './lib/navarasService';
-import type { EventItem, IdeaItem, PageRoute, ProjectItem, SiteStats, StudentStory, TeamMember } from './types';
+import type { CmsSectionConfig, EventItem, IdeaItem, PageRoute, ProjectItem, SiteStats, StudentStory, TeamMember } from './types';
 
 const VALID_ROUTES: PageRoute[] = [
   '/',
@@ -170,12 +170,15 @@ function AppContent() {
   const route = loc.route;
   const [stats, setStats] = useState<SiteStats>(DEFAULT_SITE_STATS);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
-  const [projectsSample, setProjectsSample] = useState(true);
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [projectsSample, setProjectsSample] = useState(false);
   const [events, setEvents] = useState<EventItem[]>([]);
-  const [eventsSample, setEventsSample] = useState(true);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [eventsSample, setEventsSample] = useState(false);
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [teamSample, setTeamSample] = useState(true);
   const [studentStories, setStudentStories] = useState<StudentStory[]>([]);
+  const [cmsSections, setCmsSections] = useState<Record<string, CmsSectionConfig>>({});
 
   const [registeredEventIds, setRegisteredEventIds] = useState<string[]>([]);
   const [savedProjectIds, setSavedProjectIds] = useState<string[]>([]);
@@ -230,26 +233,53 @@ function AppContent() {
   }, [route]);
 
   const loadPublicCatalog = useCallback(async () => {
-    const [st, pr, ev, tm, stories] = await Promise.all([
-      fetchSiteStats(),
-      fetchApprovedProjects(),
-      fetchEvents(),
-      fetchTeam(),
-      fetchPublishedStudentStories().catch(() => []),
-    ]);
-    setStats(st);
-    setProjects(pr.items);
-    setProjectsSample(pr.isSample);
-    setEvents(ev.items);
-    setEventsSample(ev.isSample);
-    setTeam(tm.items);
-    setTeamSample(tm.isSample);
-    setStudentStories(stories);
+    try {
+      const [st, pr, tm, stories] = await Promise.all([
+        fetchSiteStats(),
+        fetchApprovedProjects(),
+        fetchTeam(),
+        fetchPublishedStudentStories().catch(() => []),
+      ]);
+      setStats(st);
+      setProjects(pr.items);
+      setProjectsSample(pr.isSample);
+      setTeam(tm.items);
+      setTeamSample(tm.isSample);
+      setStudentStories(stories);
+    } finally {
+      setProjectsLoading(false);
+    }
   }, []);
+
+  const loadEventsForAuthUser = useCallback(async () => {
+    if (!user) {
+      setEvents([]);
+      setEventsSample(false);
+      setEventsLoading(false);
+      setCmsSections({});
+      return;
+    }
+    setEventsLoading(true);
+    try {
+      const [ev, sections] = await Promise.all([
+        fetchEvents(),
+        fetchVisibleCmsSectionsForStudent(),
+      ]);
+      setEvents(ev.items);
+      setEventsSample(ev.isSample);
+      setCmsSections(sections);
+    } finally {
+      setEventsLoading(false);
+    }
+  }, [user]);
 
   useEffect(() => {
     loadPublicCatalog();
   }, [loadPublicCatalog]);
+
+  useEffect(() => {
+    loadEventsForAuthUser();
+  }, [loadEventsForAuthUser]);
 
   const loadUserSets = useCallback(async () => {
     if (!user) {
@@ -296,6 +326,7 @@ function AppContent() {
     githubUrl: string;
     demoUrl: string;
     thumbnailKey: string;
+    imageUrl: string;
   }) => {
     if (!user) return;
     if (editingProject) {
@@ -314,27 +345,17 @@ function AppContent() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen relative flex flex-col items-center justify-center text-[#080B16] dark:text-white px-4 text-center">
-        <IndianFlagBackdrop
-          variant="site"
-          animate={appearance.showTricolorAnimation}
-          intensity={appearance.animationIntensity}
-        />
-        <div className="relative z-10 rounded-3xl navaras-flag-card border border-white/75 dark:border-slate-700/70 px-10 py-8 shadow-2xl flex flex-col items-center gap-3">
-          <BrandLogo size={38} subtitle="Campus Innovators" />
-          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">{appearance.tagline}</p>
+      <div className="min-h-screen relative flex flex-col items-center justify-center bg-[#0B0F19] text-white px-4 text-center">
+        <div className="relative z-10 rounded-3xl border border-slate-800 bg-[#0C1224] px-10 py-8 shadow-2xl flex flex-col items-center gap-3">
+          <BrandLogo size={42} logoUrl={appearance.logoUrl} subtitle="Campus Innovators" onDark />
+          <p className="text-xs font-medium text-slate-300">{appearance.tagline}</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen relative flex flex-col text-[#0B1020] dark:text-[#F1F5F9]">
-      <IndianFlagBackdrop
-        variant={route === '/admin' ? 'admin' : 'site'}
-        animate={appearance.showTricolorAnimation}
-        intensity={appearance.animationIntensity}
-      />
+    <div className="min-h-screen relative flex flex-col bg-[#0B0F19] text-[#F1F5F9]">
       <div className={`relative z-10 min-h-screen flex flex-col ${route !== '/admin' ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
       <Navbar currentRoute={route} onNavigate={navigate} />
 
@@ -344,7 +365,11 @@ function AppContent() {
             <HomePage
               stats={stats}
               projects={projects}
+              projectsLoading={projectsLoading}
               events={events}
+              eventsLoading={eventsLoading}
+              isAuthenticated={Boolean(user)}
+              cmsSections={cmsSections}
               studentStories={studentStories}
               onNavigate={navigate}
               onSelectProject={setActiveProject}
@@ -375,13 +400,16 @@ function AppContent() {
             <EventsPage
               events={events}
               registeredEventIds={registeredEventIds}
-              isSample={eventsSample}
+              isAuthenticated={Boolean(user)}
+              loading={eventsLoading}
               onSelectEvent={setActiveEvent}
+              onNavigate={navigate}
             />
           )}
           {route === '/projects' && (
             <ProjectsPage
               projects={projects}
+              loading={projectsLoading}
               initialCategory={projectCategoryPreset}
               isSample={projectsSample}
               onSelectProject={setActiveProject}
@@ -419,7 +447,7 @@ function AppContent() {
             />
           )}
           {route === '/community' && (
-            <CommunityPage onRequireAuth={() => navigate('/auth')} />
+            <CommunityPage onRequireAuth={() => navigate('/auth')} onNavigate={navigate} />
           )}
           {route === '/team' && <TeamPage team={team} isSample={teamSample} />}
           {route === '/contact' && <ContactPage stats={stats} />}
@@ -458,7 +486,10 @@ function AppContent() {
             <AdminDashboard
               stats={stats}
               onStatsUpdated={setStats}
-              onDataChanged={loadPublicCatalog}
+              onDataChanged={() => {
+                loadPublicCatalog();
+                loadEventsForAuthUser();
+              }}
               onNavigate={navigate}
             />
           )}
@@ -516,6 +547,7 @@ function AppContent() {
           }}
           onRegistrationChanged={() => {
             loadPublicCatalog();
+            loadEventsForAuthUser();
             loadUserSets();
           }}
         />

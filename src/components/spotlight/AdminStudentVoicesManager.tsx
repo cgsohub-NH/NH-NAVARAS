@@ -68,9 +68,7 @@ export function AdminStudentVoicesManager({
   const [skillsText, setSkillsText] = useState('');
   const [projectsText, setProjectsText] = useState('');
   const [awardsText, setAwardsText] = useState('');
-  const [githubUrl, setGithubUrl] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState('');
-  const [portfolioUrl, setPortfolioUrl] = useState('');
   const [instagramUrl, setInstagramUrl] = useState('');
   const [avatarDataUrl, setAvatarDataUrl] = useState('');
   const [published, setPublished] = useState(true);
@@ -96,9 +94,7 @@ export function AdminStudentVoicesManager({
     setSkillsText('');
     setProjectsText('');
     setAwardsText('');
-    setGithubUrl('');
     setLinkedinUrl('');
-    setPortfolioUrl('');
     setInstagramUrl('');
     setAvatarDataUrl('');
     setPublished(true);
@@ -123,9 +119,7 @@ export function AdminStudentVoicesManager({
     setSkillsText((s.skills || []).join(', '));
     setProjectsText((s.projects || []).join('\n'));
     setAwardsText((s.awards || []).join('\n'));
-    setGithubUrl(s.githubUrl || '');
     setLinkedinUrl(s.linkedinUrl || '');
-    setPortfolioUrl(s.portfolioUrl || '');
     setInstagramUrl(s.instagramUrl || '');
     setAvatarDataUrl(s.avatarDataUrl || '');
     setPublished(Boolean(s.published));
@@ -148,7 +142,6 @@ export function AdminStudentVoicesManager({
     if (!collegeName.trim() && found.college) setCollegeName(found.college);
     if (!about.trim() && found.bio) setAbout(found.bio);
     if (!skillsText.trim() && found.skills?.length) setSkillsText(found.skills.join(', '));
-    if (!githubUrl.trim() && found.github) setGithubUrl(found.github);
     if (!linkedinUrl.trim() && found.linkedin) setLinkedinUrl(found.linkedin);
     if (!avatarDataUrl && found.photoDataUrl && found.photoDataUrl.length <= 20000) {
       setAvatarDataUrl(found.photoDataUrl);
@@ -185,9 +178,7 @@ export function AdminStudentVoicesManager({
     projects: projectsText.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 8),
     awards: awardsText.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 8),
     linkedUserUid: linkedUserUid.trim() || undefined,
-    githubUrl: githubUrl.trim() || undefined,
     linkedinUrl: linkedinUrl.trim() || undefined,
-    portfolioUrl: portfolioUrl.trim() || undefined,
     instagramUrl: instagramUrl.trim() || undefined,
     avatarDataUrl: avatarDataUrl || undefined,
     published,
@@ -219,9 +210,7 @@ export function AdminStudentVoicesManager({
           projects: draft.projects,
           awards: draft.awards,
           linkedUserUid: draft.linkedUserUid,
-          githubUrl: draft.githubUrl,
           linkedinUrl: draft.linkedinUrl,
-          portfolioUrl: draft.portfolioUrl,
           instagramUrl: draft.instagramUrl,
           avatarDataUrl: draft.avatarDataUrl,
           published,
@@ -400,18 +389,10 @@ export function AdminStudentVoicesManager({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label className={labelCls}>GitHub URL</label>
-            <input maxLength={240} value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} className={inputCls} placeholder="https://github.com/..." />
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className={labelCls}>LinkedIn URL</label>
             <input maxLength={240} value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} className={inputCls} placeholder="https://linkedin.com/in/..." />
-          </div>
-          <div>
-            <label className={labelCls}>Portfolio URL</label>
-            <input maxLength={240} value={portfolioUrl} onChange={(e) => setPortfolioUrl(e.target.value)} className={inputCls} placeholder="https://..." />
           </div>
           <div>
             <label className={labelCls}>Instagram URL</label>

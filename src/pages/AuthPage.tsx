@@ -13,11 +13,16 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatFriendlyAuthError, isValidEmail } from '../lib/validation';
-import { ACADEMIC_YEARS, DEFAULT_BRANCHES, GRADUATION_YEARS, SEMESTERS } from '../lib/constants';
+import {
+  ACADEMIC_YEARS,
+  DEFAULT_BRANCHES,
+  GRADUATION_YEARS,
+  SEMESTERS,
+  formatMemberIdMask,
+} from '../lib/constants';
 import { fetchBranches } from '../lib/navarasService';
+import { fetchPublicMemberIdFormat } from '../lib/apiClient';
 import { compressImageDataUrl } from '../lib/imageUtils';
-import { AshokaChakraMotif } from '../components/AshokaChakraMotif';
-import { TricolorDivider } from '../components/TricolorDivider';
 
 import { useAppearance } from '../contexts/AppearanceContext';
 import { updateMyConsent, updateMyPlatformProfile } from '../lib/platformClient';
@@ -31,13 +36,47 @@ import type { BranchItem, PageRoute } from '../types';
 
 type AuthMode = 'login' | 'signup' | 'admin' | 'forgot';
 
+function parseAuthModeFromSearch(): AuthMode {
+  if (typeof window === 'undefined') return 'login';
+  const raw = new URLSearchParams(window.location.search).get('mode')?.toLowerCase().trim();
+  if (raw === 'signup' || raw === 'register') return 'signup';
+  if (raw === 'admin') return 'admin';
+  if (raw === 'forgot' || raw === 'reset') return 'forgot';
+  return 'login';
+}
+
 export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => void }) {
   const { signInWithGoogle, signInWithEmail, signUpWithEmail, sendResetEmail, isAdmin } = useAuth();
   const { appearance } = useAppearance();
   const { showToast } = useToast();
 
-  const [mode, setMode] = useState<AuthMode>('login');
+  const [mode, setMode] = useState<AuthMode>(parseAuthModeFromSearch);
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [memberIdMask, setMemberIdMask] = useState<string>(() => formatMemberIdMask('NHR', 2026, 7));
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicMemberIdFormat()
+      .then((fmt) => {
+        if (active && fmt?.mask) setMemberIdMask(fmt.mask);
+      })
+      .catch(() => {
+        // Keep default NHR-2026-******* mask when offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const syncMode = () => {
+      setMode(parseAuthModeFromSearch());
+      setError('');
+      setSuccess('');
+    };
+    window.addEventListener('popstate', syncMode);
+    return () => window.removeEventListener('popstate', syncMode);
+  }, []);
   const [branches, setBranches] = useState<BranchItem[]>(
     DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }))
   );
@@ -69,6 +108,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [emailAuthDisabled, setEmailAuthDisabled] = useState(false);
 
   useEffect(() => {
     fetchBranches(false).then((items) => {
@@ -98,6 +138,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
   const handleGoogle = async () => {
     setError('');
     setSuccess('');
+    setEmailAuthDisabled(false);
     setLoading(true);
     try {
       if (isSupabaseConfigured) {
@@ -105,7 +146,47 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
         showToast('Redirecting to Google Sign-In...', 'info');
         return;
       }
-      await signInWithGoogle();
+      const isRegisteringWithDetails = mode === 'signup' && step === 3 && fullName.trim().length >= 2;
+      const finalBranch = branch === 'Other Branch' ? customBranch.trim() : branch.trim();
+      await signInWithGoogle(
+        isRegisteringWithDetails
+          ? {
+              fullName: fullName.trim(),
+              college: college.trim(),
+              department: finalBranch,
+              branch: finalBranch,
+              courseName: courseName.trim(),
+              yearOfStudy,
+              currentSemester,
+              graduationYear,
+              enrollmentNumber: enrollmentNumber.trim().toUpperCase(),
+              phone: phone.trim(),
+              dateOfBirth: dateOfBirth.trim(),
+              gender: gender.trim(),
+              photoDataUrl,
+              termsAccepted,
+              privacyAccepted,
+            }
+          : undefined
+      );
+      if (isRegisteringWithDetails) {
+        await updateMyPlatformProfile({
+          displayName: fullName.trim(),
+          collegeName: college.trim(),
+          branch: finalBranch,
+          yearOfStudy,
+          rollNumber: enrollmentNumber.trim().toUpperCase(),
+          phone: phone.trim(),
+        }).catch(() => undefined);
+        if (termsAccepted && privacyAccepted) {
+          await updateMyConsent({
+            consentPrivacyAccepted: true,
+            consentPublicProfile: true,
+            consentMentorContact: true,
+            consentAnalytics: true,
+          }).catch(() => undefined);
+        }
+      }
       showToast('Signed in with Google.', 'success');
       onNavigate(mode === 'admin' ? '/admin' : '/dashboard');
     } catch (err) {
@@ -236,6 +317,9 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
         showToast('Registered! Check your inbox to verify your email and activate your Member ID.', 'success');
         onNavigate('/dashboard');
       } catch (err) {
+        if ((err as { code?: string })?.code === 'auth/operation-not-allowed') {
+          setEmailAuthDisabled(true);
+        }
         setError(formatFriendlyAuthError(err));
       } finally {
         setLoading(false);
@@ -260,6 +344,9 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
       showToast('Welcome back to NAVARAS.', 'success');
       onNavigate(mode === 'admin' && isAdmin ? '/admin' : '/dashboard');
     } catch (err) {
+      if ((err as { code?: string })?.code === 'auth/operation-not-allowed') {
+        setEmailAuthDisabled(true);
+      }
       setError(formatFriendlyAuthError(err));
     } finally {
       setLoading(false);
@@ -269,20 +356,22 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
   const inputCls =
     'w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#080B16] px-3.5 py-2.5 text-sm text-[#080B16] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#000080]/40 dark:focus:ring-[#FF9933]/60';
 
+  const googleIcon = (
+    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+    </svg>
+  );
+
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 lg:py-16">
       <div className="grid grid-cols-1 lg:grid-cols-12 rounded-2xl border border-white/75 dark:border-slate-700/70 navaras-flag-card overflow-hidden shadow-2xl">
-        {/* Left Indian Innovation Identity Panel */}
-        <div className="lg:col-span-5 bg-[#080B16]/90 backdrop-blur-xl text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
-          <AshokaChakraMotif
-            size={280}
-            opacity={0.07}
-            color="#FFFFFF"
-            className="absolute -right-20 top-1/2 -translate-y-1/2 chakra-slow-spin"
-          />
-
+        {/* Left Innovation Identity Panel */}
+        <div className="lg:col-span-5 bg-[#080B16] text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
           <div className="relative">
-            <TricolorDivider className="w-20 mb-5 rounded-full" />
+            <div className="w-20 h-1 mb-5 rounded-full bg-gradient-to-r from-[#FF9933] via-[#8B5CF6] to-[#06B6D4]" />
             <p className="text-xs font-semibold tracking-wider uppercase text-[#FF9933] mb-3">
               Open To All Branches · All Years
             </p>
@@ -297,7 +386,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
           <div className="relative mt-10 pt-6 border-t border-white/10 space-y-3 text-xs text-slate-300">
             <p className="flex items-center gap-2.5">
               <CheckCircle2 className="w-4 h-4 text-[#FF9933] shrink-0" />
-              Unique Member ID issued as <span className="font-mono text-white">NVR-{new Date().getFullYear()}-XXXXXX</span>
+              Unique Member ID issued as <span className="font-mono text-white">{memberIdMask}</span>
             </p>
             <p className="flex items-center gap-2.5">
               <GraduationCap className="w-4 h-4 text-white shrink-0" />
@@ -327,6 +416,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
                     setStep(1);
                     setError('');
                     setSuccess('');
+                    setEmailAuthDisabled(false);
                   }}
                   data-active={mode === t.id ? 'true' : undefined}
                   className="btn-chip"
@@ -408,12 +498,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
                 disabled={loading}
                 className="btn-secondary w-full py-2.5 text-sm"
               >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                </svg>
+                {googleIcon}
                 Continue with Google
               </button>
 
@@ -705,6 +790,23 @@ export function AuthPage({ onNavigate }: { onNavigate: (route: PageRoute) => voi
                     <span>I agree to the Privacy Policy. My phone, DOB, and enrollment number remain isolated privately.</span>
                   </label>
                 </div>
+
+                {emailAuthDisabled && (
+                  <div className="rounded-xl border border-[#FF9933]/40 bg-[#FF9933]/10 p-3.5 space-y-2.5">
+                    <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                      Email/Password sign-up is currently unavailable. Continue with Google to finish registering — your profile details stay saved and your <span className="font-mono font-semibold">{memberIdMask}</span> Member ID will be issued by NAVARAS.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleGoogle}
+                      disabled={loading}
+                      className="btn-secondary w-full py-2.5 text-sm"
+                    >
+                      {googleIcon}
+                      Continue with Google
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex items-center gap-3">
                   <button

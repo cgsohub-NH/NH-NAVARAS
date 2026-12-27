@@ -11,9 +11,9 @@ import {
   updateProfile,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, BOOTSTRAP_ADMIN_EMAIL, db, testConnection } from '../lib/firebase';
-import { getInitials, generateMemberId } from '../lib/constants';
+import { getInitials } from '../lib/constants';
 import { clampStr } from '../lib/validation';
 import { claimEnrollmentNumber } from '../lib/navarasService';
 import type { UserPrivateInfo, UserProfile } from '../types';
@@ -50,7 +50,7 @@ interface AuthContextValue {
   privateInfo: UserPrivateInfo | null;
   authReady: boolean;
   isAdmin: boolean;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: (signupExtra?: SignupExtra) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string, extra: SignupExtra) => Promise<void>;
   sendResetEmail: (email: string) => Promise<void>;
@@ -100,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const newProfile: UserProfile = {
           uid: firebaseUser.uid,
           displayName: name,
-          memberId: generateMemberId(),
+          memberId: '',
           college: clampStr(signupExtra?.college || '', 150),
           department: clampStr(signupExtra?.department || branchVal, 120),
           branch: branchVal,
@@ -113,9 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           bio: '',
           skills: [],
           interests: [],
-          github: '',
           linkedin: '',
-          portfolio: '',
           initials: getInitials(name),
           isPublic: true,
           role: 'student',
@@ -206,11 +204,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsub;
   }, [loadProfileData]);
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = async (signupExtra?: SignupExtra) => {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     const cred = await signInWithPopup(auth, provider);
-    await loadProfileData(cred.user);
+    await loadProfileData(cred.user, signupExtra);
   };
 
   const signInWithEmail = async (email: string, password: string) => {
@@ -288,7 +286,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       payload.displayName = clampStr(patch.displayName, 100);
       payload.initials = getInitials(patch.displayName);
     }
-    if (patch.memberId !== undefined) payload.memberId = clampStr(patch.memberId, 32);
     if (patch.college !== undefined) payload.college = clampStr(patch.college, 150);
     if (patch.department !== undefined) payload.department = clampStr(patch.department, 120);
     if (patch.branch !== undefined) payload.branch = clampStr(patch.branch, 120);
@@ -300,9 +297,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (patch.bio !== undefined) payload.bio = clampStr(patch.bio, 600);
     if (patch.skills !== undefined) payload.skills = patch.skills.slice(0, 15);
     if (patch.interests !== undefined) payload.interests = patch.interests.slice(0, 15);
-    if (patch.github !== undefined) payload.github = clampStr(patch.github, 240);
     if (patch.linkedin !== undefined) payload.linkedin = clampStr(patch.linkedin, 240);
-    if (patch.portfolio !== undefined) payload.portfolio = clampStr(patch.portfolio, 240);
+    payload.github = deleteField();
+    payload.portfolio = deleteField();
     if (patch.isPublic !== undefined) payload.isPublic = Boolean(patch.isPublic);
 
     await updateDoc(doc(db, 'users', uid), payload);

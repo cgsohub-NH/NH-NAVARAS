@@ -11,14 +11,14 @@ import type {
   UserProfile,
 } from '../types';
 
-// Exact paths generated during Phase 1 asset batch
+// Stock/placeholder card media cleared for compliance; all media is admin-uploaded or rendered via clean placeholders.
 export const MEDIA_ASSETS = {
-  heroLab: '/src/assets/images/hero_innovation_lab_1797807869366.jpg',
-  agriRover: '/src/assets/images/project_agri_ai_1797807868626.jpg',
-  smartGrid: '/src/assets/images/project_smart_grid_1797807870130.jpg',
-  medVision: '/src/assets/images/project_med_vision_1797807869755.jpg',
-  hackathon: '/src/assets/images/event_hackathon_1797807870565.jpg',
-  communityCollab: '/src/assets/images/community_collab_1797807870571.jpg',
+  heroLab: '',
+  agriRover: '',
+  smartGrid: '',
+  medVision: '',
+  hackathon: '',
+  communityCollab: '',
 } as const;
 
 export const EVENT_CATEGORIES: EventCategory[] = [
@@ -149,227 +149,11 @@ export const DEFAULT_SITE_STATS: SiteStats = {
   linkedinUrl: 'https://www.linkedin.com/in/cgso-hub-a16367458',
 };
 
-// Clearly labeled sample starter catalog shown before admins publish or seed custom Firestore records
-export const SAMPLE_PROJECTS: ProjectItem[] = [
-  {
-    id: 'sample-terra-mod',
-    title: 'TerraMod Autonomous Rover',
-    shortDescription: 'Low-cost field rover using stereo vision and multi-probe telemetry to map soil moisture and crop stress.',
-    problemStatement: 'Small-scale regional farms lack affordable automated soil monitoring tools, leading to inefficient irrigation and unpredictable yields.',
-    proposedSolution: 'A modular anodized aluminum rover combining stereo obstacle avoidance with a deployable 4-probe soil conductivity sensor reporting live plots via LoRaWAN.',
-    technologies: ['ROS2', 'Python', 'OpenCV', 'ESP32', 'React'],
-    category: 'Robotics',
-    teamMembers: ['Aarav Mehta', 'Priya Nair', 'Rohan Kulkarni'],
-    leaderName: 'Aarav Mehta',
-    ownerId: 'sample_owner',
-    githubUrl: 'https://github.com',
-    demoUrl: 'https://example.com',
-    thumbnailKey: 'agriRover',
-    status: 'approved',
-    featured: true,
-    likesCount: 48,
-    commentsCount: 3,
-    ratingCount: 12,
-    innovationSum: 57,
-    feasibilitySum: 53,
-    designSum: 54,
-  },
-  {
-    id: 'sample-helios-grid',
-    title: 'Helios Campus Microgrid Node',
-    shortDescription: 'IoT solar energy gateway balancing rooftop generation and battery storage across hostel blocks.',
-    problemStatement: 'Campus solar arrays feed energy inconsistently without room-level load visibility or peak shaving alerts.',
-    proposedSolution: 'A custom brushed-aluminum gateway running edge MQTT telemetry to forecast generation spikes and dynamically route campus battery banks.',
-    technologies: ['C++', 'MQTT', 'TypeScript', 'TimeSeries', 'PCB Design'],
-    category: 'Internet of Things',
-    teamMembers: ['Sneha Rao', 'Vikram Joshi', 'Karan Verma'],
-    leaderName: 'Sneha Rao',
-    ownerId: 'sample_owner',
-    githubUrl: 'https://github.com',
-    demoUrl: 'https://example.com',
-    thumbnailKey: 'smartGrid',
-    status: 'approved',
-    featured: true,
-    likesCount: 36,
-    commentsCount: 2,
-    ratingCount: 9,
-    innovationSum: 42,
-    feasibilitySum: 41,
-    designSum: 40,
-  },
-  {
-    id: 'sample-lumen-vision',
-    title: 'Lumen Assistive Smart Glasses',
-    shortDescription: 'Lightweight wearable frames converting real-time scene text and obstacle cues into spatial audio.',
-    problemStatement: 'Visually impaired commuters struggle with dense signage, low-contrast walkways, and sudden obstacles inside university complexes.',
-    proposedSolution: 'Matte polycarbonate eyewear integrating a micro-camera and quantized vision pipeline delivering sub-200ms audio cues through bone conduction.',
-    technologies: ['PyTorch', 'TFLite', 'Swift', 'CAD', 'WebRTC'],
-    category: 'Artificial Intelligence',
-    teamMembers: ['Ananya Sharma', 'Dev Patel', 'Meera Krishnan'],
-    leaderName: 'Ananya Sharma',
-    ownerId: 'sample_owner',
-    githubUrl: 'https://github.com',
-    demoUrl: 'https://example.com',
-    thumbnailKey: 'medVision',
-    status: 'approved',
-    featured: true,
-    likesCount: 54,
-    commentsCount: 4,
-    ratingCount: 15,
-    innovationSum: 73,
-    feasibilitySum: 64,
-    designSum: 71,
-  },
-  {
-    id: 'sample-campus-ledger',
-    title: 'PulseLab Equipment Scheduler',
-    shortDescription: 'Real-time reservation and certification tracker for university fabrication machines and GPU nodes.',
-    problemStatement: 'Students lose hours waiting on shared 3D printers, oscilloscopes, and lab workstations due to paper sign-up sheets.',
-    proposedSolution: 'A role-aware booking portal pairing QR check-ins with safety training verification and automated usage fairness quotas.',
-    technologies: ['React', 'TypeScript', 'Firebase', 'Tailwind CSS'],
-    category: 'Web Development',
-    teamMembers: ['Siddharth Iyer', 'Neha Kapoor'],
-    leaderName: 'Siddharth Iyer',
-    ownerId: 'sample_owner',
-    githubUrl: 'https://github.com',
-    thumbnailKey: 'communityCollab',
-    status: 'approved',
-    featured: false,
-    likesCount: 29,
-    commentsCount: 1,
-    ratingCount: 7,
-    innovationSum: 31,
-    feasibilitySum: 33,
-    designSum: 30,
-  },
-  {
-    id: 'sample-zero-shield',
-    title: 'Sentinel Campus API Auditor',
-    shortDescription: 'Automated security linter helping student hackathon teams catch leaked secrets and weak auth rules.',
-    problemStatement: 'Fast-moving student projects routinely ship hardcoded keys or permissive database rules before public demo day.',
-    proposedSolution: 'A zero-config CLI and dashboard scanning pull requests against common web vulnerabilities and emitting actionable patches.',
-    technologies: ['Go', 'Node.js', 'AST Parsing', 'Docker'],
-    category: 'Cybersecurity',
-    teamMembers: ['Kabir Singh', 'Tanvi Deshmukh'],
-    leaderName: 'Kabir Singh',
-    ownerId: 'sample_owner',
-    githubUrl: 'https://github.com',
-    thumbnailKey: 'heroLab',
-    status: 'approved',
-    featured: false,
-    likesCount: 24,
-    commentsCount: 1,
-    ratingCount: 6,
-    innovationSum: 27,
-    feasibilitySum: 28,
-    designSum: 25,
-  },
-  {
-    id: 'sample-synapse-study',
-    title: 'Synapse Peer Research Matcher',
-    shortDescription: 'Platform connecting undergraduate builders with faculty-led interdisciplinary research labs.',
-    problemStatement: 'First- and second-year students often miss active lab openings because opportunities live on scattered department notices.',
-    proposedSolution: 'A structured research directory matching skill tags, weekly availability, and thesis topics directly with lab coordinators.',
-    technologies: ['Next.js', 'PostgreSQL', 'Python', 'Figma'],
-    category: 'Research & Development',
-    teamMembers: ['Ishita Bose', 'Arjun Reddy'],
-    leaderName: 'Ishita Bose',
-    ownerId: 'sample_owner',
-    githubUrl: 'https://github.com',
-    thumbnailKey: 'hackathon',
-    status: 'approved',
-    featured: false,
-    likesCount: 31,
-    commentsCount: 2,
-    ratingCount: 8,
-    innovationSum: 36,
-    feasibilitySum: 35,
-    designSum: 37,
-  },
-];
+// Public project listings are 100% admin-managed in Firestore; no hardcoded placeholder projects.
+export const SAMPLE_PROJECTS: ProjectItem[] = [];
 
-export const SAMPLE_EVENTS: EventItem[] = [
-  {
-    id: 'sample-navaras-hack-26',
-    title: 'NAVARAS Winter Buildathon 2027',
-    category: 'Hackathons',
-    status: 'upcoming',
-    date: 'Jan 24–25, 2027',
-    time: '09:00 AM – 06:00 PM',
-    venue: 'Main Innovation Atrium, Block B',
-    description: 'A 36-hour interdisciplinary build marathon bringing together software engineers, hardware makers, and product designers to solve real campus and climate challenges with live mentorship.',
-    bannerKey: 'hackathon',
-    capacity: 120,
-    registeredCount: 84,
-    organizer: 'NAVARAS Technical & Events Team',
-    featured: true,
-    createdBy: 'sample_owner',
-  },
-  {
-    id: 'sample-edge-ai-workshop',
-    title: 'Applied Edge AI & Robotics Lab',
-    category: 'Workshops',
-    status: 'upcoming',
-    date: 'Feb 06, 2027',
-    time: '02:00 PM – 05:30 PM',
-    venue: 'Robotics Studio 204',
-    description: 'Hands-on session covering quantized computer vision models deployed onto embedded boards. Bring a laptop; hardware development kits are provided in pairs.',
-    bannerKey: 'agriRover',
-    capacity: 60,
-    registeredCount: 41,
-    organizer: 'Robotics & AI Circle',
-    featured: true,
-    createdBy: 'sample_owner',
-  },
-  {
-    id: 'sample-founder-night',
-    title: 'From Lab Prototype to First Venture',
-    category: 'Guest Lectures',
-    status: 'upcoming',
-    date: 'Feb 18, 2027',
-    time: '05:00 PM – 07:00 PM',
-    venue: 'Auditorium Seminar Hall 1',
-    description: 'Alumni founders share honest lessons on validating university prototypes, securing non-dilutive student grants, and recruiting early technical co-founders.',
-    bannerKey: 'communityCollab',
-    capacity: 150,
-    registeredCount: 92,
-    organizer: 'Entrepreneurship Cell',
-    featured: true,
-    createdBy: 'sample_owner',
-  },
-  {
-    id: 'sample-design-sprint',
-    title: 'Design Systems & Product Polish Sprint',
-    category: 'Innovation Challenges',
-    status: 'ongoing',
-    date: 'Ongoing · Week 3',
-    time: 'Wednesdays, 04:00 PM',
-    venue: 'Creative Commons Lab',
-    description: 'Four-week collaborative studio helping technical teams turn raw command-line or spreadsheet prototypes into clear, accessible products.',
-    bannerKey: 'medVision',
-    capacity: 40,
-    registeredCount: 33,
-    organizer: 'Creative Team',
-    featured: false,
-    createdBy: 'sample_owner',
-  },
-  {
-    id: 'sample-solar-symposium',
-    title: 'Campus Clean Energy & IoT Symposium',
-    category: 'Seminars',
-    status: 'past',
-    date: 'Nov 14, 2026',
-    time: '10:00 AM – 03:00 PM',
-    venue: 'Engineering Conference Room',
-    description: 'Review of student-led microgrid pilots, smart metering hardware, and sustainability data initiatives deployed across campus buildings.',
-    bannerKey: 'smartGrid',
-    capacity: 100,
-    registeredCount: 96,
-    organizer: 'IoT Research Group',
-    featured: false,
-    createdBy: 'sample_owner',
-  },
-];
+// Public event listings are 100% admin-managed in Firestore; no hardcoded placeholder events.
+export const SAMPLE_EVENTS: EventItem[] = [];
 
 export const SAMPLE_TEAM: TeamMember[] = [
   {
@@ -487,68 +271,10 @@ export const SAMPLE_TEAM: TeamMember[] = [
   },
 ];
 
-export const SAMPLE_ANNOUNCEMENTS: Announcement[] = [
-  {
-    id: 'ann-1',
-    title: 'Applications Open: Spring 2027 Project Seed Grants',
-    content: 'Student teams with a working prototype or validated research brief can now apply for prototyping micro-grants covering components, PCB fabrication, and cloud credits. Review cycles close Feb 10.',
-    category: 'Funding',
-    authorName: 'NAVARAS Core Team',
-    authorId: 'sample_owner',
-    pinned: true,
-  },
-  {
-    id: 'ann-2',
-    title: 'Winter Buildathon 2027 Track Themes Published',
-    content: 'This year’s three build tracks focus on Resilient Campus Energy, Accessible Health Hardware, and Developer Reliability Tools. Team formation mixer runs Friday at 4 PM.',
-    category: 'Events',
-    authorName: 'Event Management Team',
-    authorId: 'sample_owner',
-    pinned: true,
-  },
-  {
-    id: 'ann-3',
-    title: 'Extended Evening Hours for Prototyping Studio 204',
-    content: 'Registered project leads now have badge access until 9:30 PM on weekdays. Please complete the short safety orientation before booking fabrication equipment.',
-    category: 'Facilities',
-    authorName: 'Lab Operations',
-    authorId: 'sample_owner',
-    pinned: false,
-  },
-];
+// Community announcements and discussions are database-backed; no hardcoded placeholder records.
+export const SAMPLE_ANNOUNCEMENTS: Announcement[] = [];
 
-export const SAMPLE_DISCUSSIONS: DiscussionPost[] = [
-  {
-    id: 'disc-1',
-    title: 'Looking for an embedded firmware partner for our water quality buoy',
-    body: 'We already have the solar enclosure CAD and turbidity sensors ready. Need someone comfortable with ESP32 deep sleep and LoRaWAN packets for a 4-week pilot.',
-    topic: 'Collaboration',
-    authorId: 'sample_owner',
-    authorName: 'Vikram Joshi',
-    authorDepartment: 'Environmental Eng.',
-    repliesCount: 2,
-  },
-  {
-    id: 'disc-2',
-    title: 'Best lightweight vision models running comfortably on Raspberry Pi 5?',
-    body: 'Our accessibility team is benchmarking quantized object detectors under 150ms latency without external accelerators. What architectures gave you the cleanest trade-off?',
-    topic: 'AI & ML',
-    authorId: 'sample_owner',
-    authorName: 'Ananya Sharma',
-    authorDepartment: 'Artificial Intelligence',
-    repliesCount: 4,
-  },
-  {
-    id: 'disc-3',
-    title: 'Open critique session for Demo Day pitch decks this Thursday',
-    body: 'Bring a 6-slide draft focused on problem clarity, prototype evidence, and next milestone. Peers from Design and Entrepreneurship will give tight 10-minute feedback.',
-    topic: 'Entrepreneurship',
-    authorId: 'sample_owner',
-    authorName: 'Ishita Bose',
-    authorDepartment: 'Management Studies',
-    repliesCount: 3,
-  },
-];
+export const SAMPLE_DISCUSSIONS: DiscussionPost[] = [];
 
 export const SAMPLE_TESTIMONIALS: Testimonial[] = [
   {
@@ -580,74 +306,15 @@ export const SAMPLE_TESTIMONIALS: Testimonial[] = [
   },
 ];
 
-export const SAMPLE_MEMBERS: UserProfile[] = [
-  {
-    uid: 'sample-mem-1',
-    displayName: 'Aarav Mehta',
-    college: 'Campus Institute of Technology',
-    department: 'Mechanical & Robotics',
-    yearOfStudy: '4th Year',
-    bio: 'Building autonomous field robotics and low-cost telemetry rigs for agriculture.',
-    skills: ['ROS2', 'CAD', 'Python', 'Embedded C'],
-    interests: ['Robotics', 'Internet of Things', 'Entrepreneurship'],
-    github: 'https://github.com',
-    linkedin: 'https://linkedin.com',
-    initials: 'AM',
-    isPublic: true,
-    role: 'student',
-  },
-  {
-    uid: 'sample-mem-2',
-    displayName: 'Ananya Sharma',
-    college: 'Campus Institute of Technology',
-    department: 'Artificial Intelligence',
-    yearOfStudy: '3rd Year',
-    bio: 'Researching compact vision models for accessible wearable computing.',
-    skills: ['PyTorch', 'Computer Vision', 'TypeScript'],
-    interests: ['Artificial Intelligence', 'Machine Learning', 'Design & Creativity'],
-    github: 'https://github.com',
-    linkedin: 'https://linkedin.com',
-    initials: 'AS',
-    isPublic: true,
-    role: 'student',
-  },
-  {
-    uid: 'sample-mem-3',
-    displayName: 'Siddharth Iyer',
-    college: 'Campus Institute of Technology',
-    department: 'Information Technology',
-    yearOfStudy: '3rd Year',
-    bio: 'Full-stack engineer focused on developer tooling, accessibility, and clean cloud APIs.',
-    skills: ['React', 'TypeScript', 'Node.js', 'Firebase'],
-    interests: ['Web Development', 'Cybersecurity'],
-    github: 'https://github.com',
-    linkedin: 'https://linkedin.com',
-    initials: 'SI',
-    isPublic: true,
-    role: 'student',
-  },
-  {
-    uid: 'sample-mem-4',
-    displayName: 'Meera Krishnan',
-    college: 'Campus Institute of Technology',
-    department: 'Industrial Design',
-    yearOfStudy: '2nd Year',
-    bio: 'Designing human-friendly hardware enclosures and crisp digital design systems.',
-    skills: ['Figma', 'Blender', 'Prototyping', 'UX Research'],
-    interests: ['Design & Creativity', 'App Development', 'Robotics'],
-    linkedin: 'https://linkedin.com',
-    initials: 'MK',
-    isPublic: true,
-    role: 'student',
-  },
-];
+// Community directory members and interest groups are database-backed; no hardcoded placeholder arrays.
+export const SAMPLE_MEMBERS: UserProfile[] = [];
 
-export const INTEREST_GROUPS = [
-  { name: 'AI & Edge Vision Guild', members: 94, cadence: 'Tuesdays · 5:00 PM', focus: 'Model quantization, applied research papers, and weekly demos.' },
-  { name: 'Hardware & Robotics Foundry', members: 68, cadence: 'Thursdays · 4:30 PM', focus: 'PCB fabrication, CAD reviews, ROS2 simulations, and rover testing.' },
-  { name: 'Full-Stack Builders Club', members: 112, cadence: 'Fridays · 6:00 PM', focus: 'TypeScript web apps, mobile prototypes, and open-source sprints.' },
-  { name: 'Campus Founders Circle', members: 57, cadence: 'Saturdays · 11:00 AM', focus: 'Problem discovery interviews, MVP launches, and grant pitch practice.' },
-];
+export const INTEREST_GROUPS: Array<{
+  name: string;
+  members: number;
+  cadence: string;
+  focus: string;
+}> = [];
 
 export function resolveMediaAsset(key?: string): string | undefined {
   if (!key) return undefined;
@@ -931,9 +598,10 @@ export const CERT_PERIODS: { id: 'monthly' | 'semester' | 'annual' | 'overall'; 
   { id: 'annual', label: 'Annual' },
 ];
 
-export function generateMemberId(year = new Date().getFullYear()): string {
-  const digits = Math.floor(100000 + Math.random() * 900000);
-  return `NVR-${year}-${digits}`;
+export function formatMemberIdMask(prefix = 'NHR', year = 2026, suffixLength = 7): string {
+  const safePrefix = prefix.trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6) || 'NHR';
+  const safeLen = Math.max(5, Math.min(12, Math.trunc(suffixLength)));
+  return `${safePrefix}-${year}-${'*'.repeat(safeLen)}`;
 }
 
 export function normalizeEnrollmentKey(raw: string): string {

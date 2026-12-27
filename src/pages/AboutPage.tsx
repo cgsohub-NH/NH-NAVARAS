@@ -1,7 +1,5 @@
 import { motion } from 'framer-motion';
-import { ArrowRight, Compass, Eye, HeartHandshake, Target, Zap } from 'lucide-react';
-import { TricolorDivider } from '../components/TricolorDivider';
-import { MEDIA_ASSETS } from '../lib/constants';
+import { ArrowRight, Compass, Eye, HeartHandshake, Sparkles, Target, Zap } from 'lucide-react';
 import type { PageRoute } from '../types';
 
 export function AboutPage({ onNavigate }: { onNavigate: (route: PageRoute) => void }) {
@@ -62,7 +60,7 @@ export function AboutPage({ onNavigate }: { onNavigate: (route: PageRoute) => vo
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           className="lg:col-span-6 space-y-5 rounded-3xl navaras-flag-card border border-white/75 dark:border-slate-700/70 p-7 sm:p-10 shadow-xl flex flex-col justify-center"
         >
-          <TricolorDivider className="w-20 rounded-full h-[3px]" />
+          <div className="w-20 h-[3px] rounded-full bg-gradient-to-r from-[#FF9933] via-[#8B5CF6] to-[#06B6D4]" />
           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#C96400] dark:text-[#FF9933]">
             About NAVARAS
           </p>
@@ -98,13 +96,14 @@ export function AboutPage({ onNavigate }: { onNavigate: (route: PageRoute) => vo
           transition={{ duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
           className="lg:col-span-6"
         >
-          <div className="h-full min-h-[280px] rounded-3xl overflow-hidden border border-white/75 dark:border-slate-700/70 shadow-xl">
-            <img
-              src={MEDIA_ASSETS.hackathon}
-              alt="NAVARAS students collaborating in a modern design studio"
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
-            />
+          <div className="h-full min-h-[280px] rounded-3xl border border-slate-800 bg-[#0C1224] p-8 flex flex-col items-center justify-center text-center shadow-xl">
+            <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-700 bg-[#111827] text-[#FF9933]">
+              <Sparkles className="w-8 h-8" />
+            </div>
+            <p className="text-lg font-bold text-white">NAVARAS Campus Studio</p>
+            <p className="mt-2 text-sm text-slate-400 max-w-sm leading-relaxed">
+              Verified campus media and highlights managed directly through the Admin Panel.
+            </p>
           </div>
         </motion.div>
       </section>

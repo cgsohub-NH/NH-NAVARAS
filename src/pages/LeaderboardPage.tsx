@@ -4,7 +4,6 @@ import { CERT_PERIODS, RANK_TITLES, getAvatarGradient, getInitials } from '../li
 import { fetchLeaderboardUsers } from '../lib/campusModulesService';
 import { fetchRankDirectory } from '../lib/dailyMissionsClient';
 import { computeRankFromXp, type RankDirectoryEntry } from '../lib/rankSystem';
-import { TricolorDivider } from '../components/TricolorDivider';
 import { RoleBadge } from '../components/RoleBadge';
 import { RankMedalCrest } from '../components/ranks/RankMedalCrest';
 import { RankShowcaseGallery } from '../components/ranks/RankShowcaseGallery';
@@ -28,7 +27,7 @@ interface RankedMember {
 }
 
 export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }: LeaderboardPageProps) {
-  const { profile: currentProfile } = useAuth();
+  const { user, profile: currentProfile } = useAuth();
   const { getRoleForUid } = useAppearance();
   const [members, setMembers] = useState<UserProfile[]>([]);
   const [rankDir, setRankDir] = useState<Record<string, RankDirectoryEntry>>({});
@@ -85,18 +84,20 @@ export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }:
   const top5 = ranked.slice(0, 5);
 
   return (
+    <div className="relative z-10 min-h-[75vh] bg-[#080B16]">
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-10">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 rounded-2xl navaras-flag-card border border-white/70 dark:border-slate-700/60 p-6 sm:p-8 shadow-lg">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 rounded-2xl border border-slate-800 bg-[#0C1224] p-6 sm:p-8 shadow-lg">
         <div className="max-w-2xl">
-          <TricolorDivider className="w-20 mb-4 rounded-full" />
           <p className="text-xs font-semibold uppercase tracking-widest text-[#FF9933] mb-2">
-            Community Rankings · Top 5 Certified
+            {user ? 'Community Rankings · Top 5 Certified (CGSO-HUB)' : 'Community Rankings'}
           </p>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#080B16] dark:text-[#F8FAFC]">
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
             Campus Innovators Leaderboard
           </h1>
-          <p className="mt-3 text-sm sm:text-base text-slate-600 dark:text-[#94A3B8]">
-            Rank 1–5 innovators earn official NAVARAS certificates with QR verification snapshots approved by administrators.
+          <p className="mt-3 text-sm sm:text-base text-slate-300">
+            {user
+              ? 'Rank 1–5 innovators earn verifiable NAVARAS certificates under the CGSO-HUB campaign approved by administrators.'
+              : 'Sign in with your student account to access rankings, live opportunities, and campaign certification details.'}
           </p>
         </div>
 
@@ -164,7 +165,7 @@ export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }:
               <button
                 key={row.profile.uid}
                 onClick={() => onOpenProfile(row.profile.uid)}
-                className={`navaras-card-interactive text-center rounded-2xl border border-white/75 dark:border-slate-700/70 border-t-4 ${accent} navaras-flag-card p-4 hover:border-[#FF9933]/75 shadow-lg flex flex-col items-center gap-2`}
+                className={`navaras-card-interactive text-center rounded-2xl border border-slate-800 border-t-4 ${accent} bg-[#0C1224] p-4 hover:border-[#FF9933]/75 shadow-lg flex flex-col items-center gap-2`}
               >
                 <div className="w-full flex items-center justify-between">
                   <span className="font-mono text-xs font-bold text-[#000080] dark:text-[#FF9933]">
@@ -214,7 +215,7 @@ export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }:
           return (
             <div
               key={rule.label}
-              className="navaras-card-interactive rounded-2xl border border-white/75 dark:border-slate-700/70 navaras-flag-card p-5 shadow-lg"
+              className="navaras-card-interactive rounded-2xl border border-slate-800 bg-[#0C1224] p-5 shadow-lg"
             >
               <Icon className="w-5 h-5 text-[#FF9933] mb-3" />
               <p className="font-mono tabular-nums text-lg font-bold text-[#080B16] dark:text-white">
@@ -345,6 +346,7 @@ export function LeaderboardPage({ approvedProjects, onOpenProfile, onNavigate }:
           </div>
         </div>
       )}
+    </div>
     </div>
   );
 }

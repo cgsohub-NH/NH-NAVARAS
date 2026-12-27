@@ -49,16 +49,19 @@ function applyFontsAndTokens(cfg: AppearanceConfigDTO) {
   root.style.setProperty('--navaras-bg', cfg.backgroundColor);
   root.style.setProperty('--navaras-font-heading', `"${cfg.headingFont}", "Manrope", system-ui, sans-serif`);
   root.style.setProperty('--navaras-font-body', `"${cfg.bodyFont}", "Inter", system-ui, sans-serif`);
+  root.setAttribute('data-visual-variant', cfg.visualVariant || 'aurora-mesh-glass');
 
-  if (cfg.faviconUrl) {
-    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (!link) {
-      link = document.createElement('link');
-      link.rel = 'icon';
-      document.head.appendChild(link);
-    }
-    link.href = cfg.faviconUrl;
+  const nextFavicon = cfg.faviconUrl && cfg.faviconUrl.trim() ? cfg.faviconUrl.trim() : '/favicon.png';
+  let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'icon';
+    document.head.appendChild(link);
   }
+  link.type = nextFavicon.endsWith('.svg') || nextFavicon.startsWith('data:image/svg')
+    ? 'image/svg+xml'
+    : 'image/png';
+  link.href = nextFavicon;
 }
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
@@ -142,7 +145,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     isAdmin ||
       (myRbac &&
         myRbac.accountStatus === 'active' &&
-        !['general_student', 'student_innovator'].includes(myRbac.roleKey))
+        !['general_student', 'student_innovator', 'hiring_partner'].includes(myRbac.roleKey))
   );
 
   const getRoleForUid = useCallback(

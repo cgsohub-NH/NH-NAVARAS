@@ -49,9 +49,7 @@ export function ProfileConsentPanel() {
   const [phone, setPhone] = useState('');
   const [bio, setBio] = useState('');
   const [skillsCsv, setSkillsCsv] = useState('');
-  const [githubUrl, setGithubUrl] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState('');
-  const [portfolioUrl, setPortfolioUrl] = useState('');
 
   // Consent fields
   const [consentPrivacyAccepted, setConsentPrivacyAccepted] = useState(false);
@@ -84,9 +82,7 @@ export function ProfileConsentPanel() {
           setPhone(p.phone || '');
           setBio(p.bio || '');
           setSkillsCsv((p.skills || []).join(', '));
-          setGithubUrl(p.githubUrl || '');
           setLinkedinUrl(p.linkedinUrl || '');
-          setPortfolioUrl(p.portfolioUrl || '');
           setConsentPrivacyAccepted(Boolean(p.consentPrivacyAccepted));
           setConsentPublicProfile(Boolean(p.consentPublicProfile));
           setConsentMentorContact(Boolean(p.consentMentorContact));
@@ -116,9 +112,7 @@ export function ProfileConsentPanel() {
         phone,
         bio,
         skills: skillsCsv.split(',').map((s) => s.trim()).filter(Boolean),
-        githubUrl,
         linkedinUrl,
-        portfolioUrl,
       });
       setProfile(updated);
       showToast('Student profile saved to database.', 'success');
@@ -327,17 +321,9 @@ export function ProfileConsentPanel() {
               placeholder="Tell mentors and teammates what you love building..."
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">GitHub URL</label>
-            <input className={inputCls} value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} placeholder="https://github.com/..." />
-          </div>
-          <div>
+          <div className="md:col-span-2 lg:col-span-3">
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">LinkedIn URL</label>
             <input className={inputCls} value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} placeholder="https://linkedin.com/in/..." />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Portfolio URL</label>
-            <input className={inputCls} value={portfolioUrl} onChange={(e) => setPortfolioUrl(e.target.value)} placeholder="https://..." />
           </div>
         </div>
 

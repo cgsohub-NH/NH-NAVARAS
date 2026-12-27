@@ -17,6 +17,8 @@ export const platformUsers = pgTable(
     email: text('email').notNull(),
     displayName: text('display_name').notNull().default('NAVARAS Member'),
     memberId: text('member_id').default(''),
+    memberIdStatus: text('member_id_status').notNull().default('pending'), // 'pending' | 'issued' | 'approved' | 'revoked'
+    memberIdLocked: boolean('member_id_locked').notNull().default(false),
     branch: text('branch').default(''),
     yearOfStudy: text('year_of_study').default(''),
     semester: text('semester').default(''),
@@ -34,8 +36,6 @@ export const platformUsers = pgTable(
     bio: text('bio').default(''),
     skillsJson: text('skills_json').default('[]'),
     linkedinUrl: text('linkedin_url').default(''),
-    githubUrl: text('github_url').default(''),
-    portfolioUrl: text('portfolio_url').default(''),
     consentPrivacyAccepted: boolean('consent_privacy_accepted').notNull().default(false),
     consentAcceptedAt: timestamp('consent_accepted_at'),
     consentPublicProfile: boolean('consent_public_profile').notNull().default(true),
@@ -85,9 +85,10 @@ export const appearanceSettings = pgTable('appearance_settings', {
   backgroundColor: text('background_color').notNull().default('#080B16'),
   headingFont: text('heading_font').notNull().default('Space Grotesk'),
   bodyFont: text('body_font').notNull().default('Inter'),
-  logoUrl: text('logo_url').notNull().default(''),
-  faviconUrl: text('favicon_url').notNull().default('/favicon.svg'),
+  logoUrl: text('logo_url').notNull().default('/navaras-logo.png'),
+  faviconUrl: text('favicon_url').notNull().default('/favicon.png'),
   heroBackground: text('hero_background').notNull().default('tricolor-wave'),
+  visualVariant: text('visual_variant').notNull().default('aurora-mesh-glass'),
   showTricolorAnimation: boolean('show_tricolor_animation').notNull().default(true),
   animationIntensity: text('animation_intensity').notNull().default('balanced'),
   defaultTheme: text('default_theme').notNull().default('dark'),
@@ -97,6 +98,36 @@ export const appearanceSettings = pgTable('appearance_settings', {
   updatedByUid: text('updated_by_uid').default(''),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
+
+export const memberIdSettings = pgTable('member_id_settings', {
+  id: text('id').primaryKey(),
+  prefix: text('prefix').notNull().default('NHR'),
+  year: integer('year').notNull().default(2026),
+  suffixLength: integer('suffix_length').notNull().default(7),
+  autoIssueOnSignup: boolean('auto_issue_on_signup').notNull().default(true),
+  lockManualOverrides: boolean('lock_manual_overrides').notNull().default(false),
+  updatedByUid: text('updated_by_uid').default(''),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const memberIdEvents = pgTable(
+  'member_id_events',
+  {
+    id: serial('id').primaryKey(),
+    targetUid: text('target_uid').notNull(),
+    previousMemberId: text('previous_member_id').default(''),
+    newMemberId: text('new_member_id').default(''),
+    action: text('action').notNull(), // 'auto_issued' | 'issued' | 'approved' | 'revoked' | 'reassigned' | 'locked' | 'unlocked' | 'config_updated'
+    reason: text('reason').default(''),
+    actorUid: text('actor_uid').notNull(),
+    actorEmail: text('actor_email').default(''),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    targetUidIdx: index('member_id_events_target_uid_idx').on(table.targetUid),
+    newMemberIdIdx: index('member_id_events_new_id_idx').on(table.newMemberId),
+  })
+);
 
 export const adminAuditLogs = pgTable('admin_audit_logs', {
   id: serial('id').primaryKey(),

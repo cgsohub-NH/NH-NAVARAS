@@ -21,9 +21,7 @@
         "bio": { "type": "string", "maxLength": 600 },
         "skills": { "type": "array" },
         "interests": { "type": "array" },
-        "github": { "type": "string", "maxLength": 240 },
         "linkedin": { "type": "string", "maxLength": 240 },
-        "portfolio": { "type": "string", "maxLength": 240 },
         "initials": { "type": "string", "maxLength": 4 },
         "avatarColor": { "type": "string", "maxLength": 24 },
         "xpTotal": { "type": "integer" },
@@ -79,6 +77,9 @@
         "venue": { "type": "string", "maxLength": 160 },
         "description": { "type": "string", "minLength": 10, "maxLength": 2500 },
         "bannerKey": { "type": "string", "maxLength": 80 },
+        "imageUrl": { "type": "string", "maxLength": 45000, "pattern": "^(|https://\\S+|data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+)$" },
+        "displayOrder": { "type": "integer" },
+        "published": { "type": "boolean" },
         "capacity": { "type": "integer" },
         "registeredCount": { "type": "integer" },
         "organizer": { "type": "string", "maxLength": 120 },
@@ -121,7 +122,9 @@
         "githubUrl": { "type": "string", "maxLength": 300 },
         "demoUrl": { "type": "string", "maxLength": 300 },
         "thumbnailKey": { "type": "string", "maxLength": 80 },
-        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "imageUrl": { "type": "string", "maxLength": 45000, "pattern": "^(|https://\\S+|data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+)$" },
+        "displayOrder": { "type": "integer" },
+        "status": { "type": "string", "enum": ["draft", "pending", "approved", "rejected"] },
         "featured": { "type": "boolean" },
         "likesCount": { "type": "integer" },
         "commentsCount": { "type": "integer" },
@@ -327,8 +330,11 @@
         "officialEmail": { "type": "string", "maxLength": 200 },
         "campusAddress": { "type": "string", "maxLength": 300 },
         "tagline": { "type": "string", "maxLength": 160 },
+        "footerDescription": { "type": "string", "maxLength": 360 },
         "introVideoUrl": { "type": "string", "maxLength": 300 },
         "githubUrl": { "type": "string", "maxLength": 300 },
+        "xUrl": { "type": "string", "maxLength": 300 },
+        "discordUrl": { "type": "string", "maxLength": 300 },
         "linkedinUrl": { "type": "string", "maxLength": 300 },
         "instagramUrl": { "type": "string", "maxLength": 300 },
         "youtubeUrl": { "type": "string", "maxLength": 300 },
@@ -597,6 +603,7 @@
         "points": { "type": "integer" },
         "periodType": { "type": "string", "enum": ["monthly", "semester", "annual", "overall"] },
         "periodLabel": { "type": "string", "maxLength": 80 },
+        "campaign": { "type": "string", "maxLength": 60 },
         "issuedDateLabel": { "type": "string", "maxLength": 40 },
         "issuedByUid": { "type": "string", "maxLength": 128 },
         "issuedByName": { "type": "string", "maxLength": 100 },
@@ -661,9 +668,7 @@
         "linkedUserUid": { "type": "string", "maxLength": 128 },
         "memberStatus": { "type": "string", "maxLength": 60 },
         "verified": { "type": "boolean" },
-        "githubUrl": { "type": "string", "maxLength": 240 },
         "linkedinUrl": { "type": "string", "maxLength": 240 },
-        "portfolioUrl": { "type": "string", "maxLength": 240 },
         "instagramUrl": { "type": "string", "maxLength": 240 },
         "published": { "type": "boolean" },
         "featured": { "type": "boolean" },
@@ -680,7 +685,7 @@
       "type": "object",
       "properties": {
         "action": { "type": "string", "minLength": 2, "maxLength": 80 },
-        "entityType": { "type": "string", "enum": ["user", "branch", "idea", "certificate", "xp", "story", "snapshot", "system"] },
+        "entityType": { "type": "string", "enum": ["user", "branch", "idea", "certificate", "xp", "story", "snapshot", "community_group", "hiring_request", "project", "event", "system"] },
         "entityId": { "type": "string", "maxLength": 128 },
         "summary": { "type": "string", "maxLength": 400 },
         "actorUid": { "type": "string", "maxLength": 128 },
@@ -688,6 +693,66 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["action", "entityType", "entityId", "summary", "actorUid", "actorName", "createdAt"]
+    },
+    "CommunityGroup": {
+      "title": "CommunityGroup",
+      "description": "Admin-managed community interest group replacing hardcoded arrays.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "cadence": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "focus": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "memberCount": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "displayOrder": { "type": "integer" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "cadence", "focus", "memberCount", "active", "displayOrder", "createdBy", "createdAt", "updatedAt"]
+    },
+    "HiringRoleRequest": {
+      "title": "HiringRoleRequest",
+      "description": "Hiring partner or admin-managed community hiring role request pending admin approval.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "organization": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "roleType": { "type": "string", "enum": ["internship", "live_project", "paid_task", "fellowship", "full_time"] },
+        "workMode": { "type": "string", "enum": ["Remote", "On-Campus", "Hybrid"] },
+        "compensationLabel": { "type": "string", "maxLength": 80 },
+        "payoutStatus": { "type": "string", "enum": ["unverified", "approved_budget", "milestone_based", "completed"] },
+        "skills": { "type": "array" },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "applyUrl": { "type": "string", "maxLength": 300 },
+        "submittedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submittedByName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "featured": { "type": "boolean" },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "organization", "roleType", "workMode", "payoutStatus", "description", "submittedByUid", "submittedByName", "status", "featured", "createdAt", "updatedAt"]
+    },
+    "CmsSection": {
+      "title": "CmsSection",
+      "description": "Admin-managed CMS section content, visibility, and student login gate config.",
+      "type": "object",
+      "properties": {
+        "sectionKey": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "isVisible": { "type": "boolean" },
+        "isRemoved": { "type": "boolean" },
+        "eyebrowText": { "type": "string", "maxLength": 120 },
+        "headingText": { "type": "string", "maxLength": 200 },
+        "descriptionText": { "type": "string", "maxLength": 1200 },
+        "primaryCtaLabel": { "type": "string", "maxLength": 80 },
+        "secondaryCtaLabel": { "type": "string", "maxLength": 80 },
+        "requireStudentLogin": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sectionKey", "isVisible", "isRemoved", "requireStudentLogin", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -850,6 +915,18 @@
     "/audit_logs/{logId}": {
       "schema": { "$ref": "AuditLog" },
       "description": "Immutable administrative audit logs."
+    },
+    "/community_groups/{groupId}": {
+      "schema": { "$ref": "CommunityGroup" },
+      "description": "Admin-managed community interest groups gated behind student login."
+    },
+    "/hiring_role_requests/{requestId}": {
+      "schema": { "$ref": "HiringRoleRequest" },
+      "description": "Hiring partner role requests requiring Admin approval before publication."
+    },
+    "/cms_sections/{sectionKey}": {
+      "schema": { "$ref": "CmsSection" },
+      "description": "Admin-managed CMS sections gated behind student login and visibility controls."
     }
   }
 }

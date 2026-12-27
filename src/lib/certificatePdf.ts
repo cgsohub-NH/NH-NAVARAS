@@ -160,6 +160,7 @@ export async function downloadCertificatePdf(cert: CertificateItem): Promise<voi
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(11);
   doc.setTextColor(30, 41, 59);
+  const campaignLabel = cert.campaign?.trim() || 'CGSO-HUB';
   const periodLabel = cert.periodLabel || PERIOD_LABELS[cert.periodType] || 'Leaderboard Cycle';
   doc.text(
     `For securing Rank #${cert.rank} with ${cert.points.toLocaleString()} verified XP in the ${periodLabel}.`,
@@ -171,7 +172,7 @@ export async function downloadCertificatePdf(cert: CertificateItem): Promise<voi
   doc.setFontSize(9.5);
   doc.setTextColor(71, 85, 105);
   doc.text(
-    'Awarded in recognition of consistent innovation, leadership, collaboration, and campus builder impact.',
+    `Issued under the NAVARAS "${campaignLabel}" campaign recognizing innovation, leadership, and career readiness.`,
     W / 2,
     150.5,
     { align: 'center' }

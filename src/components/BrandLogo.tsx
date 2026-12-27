@@ -1,89 +1,75 @@
+import { useEffect, useState } from 'react';
+
+export const DEFAULT_BRAND_LOGO = '/navaras-logo.png';
+export const DEFAULT_BRAND_FAVICON = '/favicon.png';
+
 interface BrandLogoProps {
   size?: number;
-  /** Optional subtitle shown strictly inside Footer/Hero lockups (never inside the top header bar). */
+  /** Optional custom logo URL configured via Admin Appearance Settings. */
+  logoUrl?: string;
+  /** Optional subtitle shown strictly inside Footer/Splash lockups (never inside the top header bar). */
   subtitle?: string;
+  /** Force dark-surface wordmark glow when rendered on guaranteed dark backdrops (e.g. Footer). */
+  onDark?: boolean;
 }
 
 /**
- * Professional NAVARAS brand identity emblem:
- * Geometric architectural N monogram inside a deep navy shield framed by
- * respectful Indian Tricolor accents (Saffron #FF9933, White #FFFFFF, India Green #138808)
- * and a refined 8-spoke Ashoka-inspired node.
+ * Official NAVARAS brand lockup:
+ * Multi-color interwoven lotus emblem with upward arrow tip, center diamond core
+ * carrying the "NH" monogram stamp, and soft outer glow — framed inside a deep
+ * midnight navy tile so it stays crisp on both dark and light backgrounds.
  */
-export function BrandLogo({ size = 30, subtitle }: BrandLogoProps) {
+export function BrandLogo({
+  size = 34,
+  logoUrl,
+  subtitle,
+  onDark = false,
+}: BrandLogoProps) {
+  const resolvedSrc = logoUrl && logoUrl.trim() ? logoUrl.trim() : DEFAULT_BRAND_LOGO;
+  const [src, setSrc] = useState(resolvedSrc);
+
+  useEffect(() => {
+    setSrc(resolvedSrc);
+  }, [resolvedSrc]);
+
+  const wordmarkGradient = onDark
+    ? 'bg-gradient-to-r from-[#FFB347] via-[#E879F9] to-[#22D3EE] bg-clip-text text-transparent'
+    : 'bg-gradient-to-r from-[#F97316] via-[#C026D3] to-[#0891B2] dark:from-[#FFB347] dark:via-[#E879F9] dark:to-[#22D3EE] bg-clip-text text-transparent';
+
   return (
     <span className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 select-none group">
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 40 40"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-        className="shrink-0 transition-transform duration-300 ease-out group-hover:scale-105"
+      <span
+        style={{ width: size, height: size }}
+        className="relative inline-flex shrink-0 items-center justify-center rounded-xl bg-[#070D25] ring-1 ring-slate-900/20 dark:ring-white/20 shadow-[0_2px_14px_rgba(139,92,246,0.28)] dark:shadow-[0_0_18px_rgba(139,92,246,0.34)] overflow-hidden transition-transform duration-300 ease-out group-hover:scale-105"
       >
-        <defs>
-          <linearGradient id="nvRingGrad" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FF9933" />
-            <stop offset="50%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor="#138808" />
-          </linearGradient>
-          <linearGradient id="nvStrokeGrad" x1="12" y1="10" x2="29" y2="30" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FF9933" />
-            <stop offset="52%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor="#22C55E" />
-          </linearGradient>
-        </defs>
-
-        {/* Deep Navy Rounded Emblem Shield */}
-        <rect width="40" height="40" rx="11" fill="#080B16" />
-        {/* Crisp Tricolor Perimeter Frame */}
-        <rect
-          x="1.25"
-          y="1.25"
-          width="37.5"
-          height="37.5"
-          rx="9.75"
-          stroke="url(#nvRingGrad)"
-          strokeWidth="1.8"
-          strokeOpacity="0.92"
+        <img
+          src={src}
+          alt="NAVARAS Logo"
+          width={size}
+          height={size}
+          referrerPolicy="no-referrer"
+          onError={() => {
+            if (src !== DEFAULT_BRAND_LOGO) setSrc(DEFAULT_BRAND_LOGO);
+          }}
+          className="h-full w-full object-cover"
         />
-
-        {/* Architectural subtle inner chakra arc */}
-        <circle cx="20" cy="20" r="14.5" stroke="#FFFFFF" strokeOpacity="0.09" strokeWidth="1" />
-
-        {/* Dynamic Geometric N Monogram */}
-        <path
-          d="M11.5 28.5V11.5L22.5 28.5V11.5"
-          stroke="#FFFFFF"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {/* Ascending Innovation Slash */}
-        <path
-          d="M28.5 11.5L22.5 28.5"
-          stroke="url(#nvStrokeGrad)"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
-
-        {/* Saffron Apex Node (Unity & Spark of Idea) */}
-        <circle cx="28.5" cy="11.5" r="2.6" fill="#FF9933" />
-        <circle cx="28.5" cy="11.5" r="1" fill="#080B16" />
-      </svg>
+      </span>
 
       {subtitle ? (
         <span className="flex flex-col leading-none text-left">
-          <span className="font-display text-[17px] font-extrabold tracking-[0.12em] text-[#080B16] dark:text-[#F8FAFC]">
+          <span className={`font-display text-[17px] font-extrabold tracking-[0.12em] ${wordmarkGradient}`}>
             NAVARAS
           </span>
-          <span className="mt-0.5 text-[10px] font-semibold tracking-[0.16em] uppercase text-[#FF8C1A] dark:text-[#FF9933]">
+          <span
+            className={`mt-0.5 text-[10px] font-semibold tracking-[0.16em] uppercase ${
+              onDark ? 'text-[#FF9933]' : 'text-[#EA580C] dark:text-[#FF9933]'
+            }`}
+          >
             {subtitle}
           </span>
         </span>
       ) : (
-        <span className="font-display text-[18px] font-extrabold tracking-[0.11em] text-[#080B16] dark:text-[#F8FAFC]">
+        <span className={`font-display text-[18px] font-extrabold tracking-[0.11em] ${wordmarkGradient}`}>
           NAVARAS
         </span>
       )}

@@ -37,7 +37,7 @@ export function EventDetailModal({
       return;
     }
     if (isSample) {
-      showToast('Viewing sample events. An admin can seed live events in the Admin Dashboard to enable database registrations.', 'info');
+      showToast('This event is not open for database registration yet.', 'info');
       return;
     }
     if (!user.emailVerified) {
@@ -83,8 +83,9 @@ export function EventDetailModal({
       >
         <div className="relative">
           <MediaFrame
-            assetKey={event.bannerKey}
+            imageUrl={event.imageUrl}
             alt={event.title}
+            placeholderLabel={event.category}
             aspectClass="aspect-[21/9]"
             overlayClassName="absolute inset-0 bg-gradient-to-t from-[#0B1020]/90 via-[#0B1020]/35 to-transparent"
           />

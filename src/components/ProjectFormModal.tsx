@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
-import { X } from 'lucide-react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { ImagePlus, Trash2, X } from 'lucide-react';
 import { PROJECT_CATEGORIES } from '../lib/constants';
-import { parseCsvList } from '../lib/validation';
+import { compressImageDataUrl } from '../lib/imageUtils';
+import { MAX_PROJECT_IMAGE_URL_LEN, parseCsvList, sanitizeProjectImageUrl } from '../lib/validation';
 import type { ProjectItem } from '../types';
 
 interface ProjectFormModalProps {
@@ -20,17 +21,9 @@ interface ProjectFormModalProps {
     githubUrl: string;
     demoUrl: string;
     thumbnailKey: string;
+    imageUrl: string;
   }) => Promise<void>;
 }
-
-const THUMBNAIL_OPTIONS = [
-  { key: 'heroLab', label: 'Innovation Lab' },
-  { key: 'agriRover', label: 'Robotics Rover' },
-  { key: 'smartGrid', label: 'IoT Hardware' },
-  { key: 'medVision', label: 'Wearable Tech' },
-  { key: 'hackathon', label: 'Hackathon Studio' },
-  { key: 'communityCollab', label: 'Team Prototype' },
-];
 
 export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }: ProjectFormModalProps) {
   const [title, setTitle] = useState(initial?.title || '');
@@ -43,9 +36,30 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
   const [leaderName, setLeaderName] = useState(initial?.leaderName || defaultLeaderName);
   const [githubUrl, setGithubUrl] = useState(initial?.githubUrl || '');
   const [demoUrl, setDemoUrl] = useState(initial?.demoUrl || '');
-  const [thumbnailKey, setThumbnailKey] = useState(initial?.thumbnailKey || 'heroLab');
+  const [imageUrl, setImageUrl] = useState(initial?.imageUrl || '');
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  const handleImageFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError('');
+    setUploadingImage(true);
+    try {
+      const compressed = await compressImageDataUrl(file, {
+        maxWidth: 800,
+        maxHeight: 600,
+        maxChars: MAX_PROJECT_IMAGE_URL_LEN - 500,
+      });
+      setImageUrl(compressed);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to process uploaded image.');
+    } finally {
+      setUploadingImage(false);
+      e.target.value = '';
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -55,11 +69,19 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
       return;
     }
     if (shortDescription.trim().length < 10) {
-      setError('Please enter a short description of at least 10 characters.');
+      setError('Please enter a short summary of at least 10 characters.');
       return;
     }
     if (!leaderName.trim()) {
-      setError('Project leader name is required.');
+      setError('Student / project leader name is required.');
+      return;
+    }
+
+    let safeImg = '';
+    try {
+      safeImg = sanitizeProjectImageUrl(imageUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid project image.');
       return;
     }
 
@@ -76,7 +98,8 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
         leaderName: leaderName.trim(),
         githubUrl: githubUrl.trim(),
         demoUrl: demoUrl.trim(),
-        thumbnailKey,
+        thumbnailKey: '',
+        imageUrl: safeImg,
       });
       onClose();
     } catch (err) {
@@ -88,7 +111,7 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 navaras-glass overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 navaras-glass overflow-y-auto"
       onClick={onClose}
     >
       <div
@@ -101,7 +124,7 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
               {initial ? 'Edit Project' : 'Submit Innovation Project'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {initial ? 'Updates will be saved immediately.' : 'New student submissions enter review before public listing.'}
+              {initial ? 'Updates will be saved immediately.' : 'New student submissions enter admin review before public listing.'}
             </p>
           </div>
           <button onClick={onClose} className="btn-icon h-9 w-9" aria-label="Close">
@@ -125,8 +148,8 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
                 maxLength={140}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Campus Solar Microgrid Controller"
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7657FF]"
+                placeholder="e.g., Campus Energy Telemetry Dashboard"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF9933]"
               />
             </div>
 
@@ -135,7 +158,7 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7657FF]"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF9933]"
               >
                 {PROJECT_CATEGORIES.map((c) => (
                   <option key={c} value={c}>{c}</option>
@@ -144,20 +167,66 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Cover Theme</label>
-              <select
-                value={thumbnailKey}
-                onChange={(e) => setThumbnailKey(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7657FF]"
-              >
-                {THUMBNAIL_OPTIONS.map((t) => (
-                  <option key={t.key} value={t.key}>{t.label}</option>
-                ))}
-              </select>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Student / Project Leader *</label>
+              <input
+                type="text"
+                required
+                maxLength={100}
+                value={leaderName}
+                onChange={(e) => setLeaderName(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF9933]"
+              />
+            </div>
+
+            <div className="sm:col-span-2 space-y-2">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Cover Image (Optional — upload or paste verified HTTPS URL)
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="url"
+                  value={imageUrl.startsWith('data:') ? '' : imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  placeholder={imageUrl.startsWith('data:') ? 'Uploaded image attached (click Remove to replace)' : 'https://... (leave blank for clean placeholder)'}
+                  disabled={imageUrl.startsWith('data:')}
+                  className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-[#FF9933]"
+                />
+                <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1020] px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#FF9933] transition-colors shrink-0">
+                  <ImagePlus className="w-4 h-4 text-[#FF9933]" />
+                  <span>{uploadingImage ? 'Processing...' : 'Upload'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleImageFile}
+                    disabled={uploadingImage}
+                    className="sr-only"
+                  />
+                </label>
+                {imageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setImageUrl('')}
+                    className="inline-flex items-center justify-center gap-1 rounded-lg border border-rose-300 dark:border-rose-500/40 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Remove
+                  </button>
+                )}
+              </div>
+              {imageUrl && (
+                <div className="mt-2 h-32 w-48 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-[#0B1020]">
+                  <img
+                    src={imageUrl}
+                    alt="Project cover preview"
+                    className="h-full w-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Short Description *</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Short Summary *</label>
               <textarea
                 required
                 rows={2}
@@ -165,7 +234,7 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
                 value={shortDescription}
                 onChange={(e) => setShortDescription(e.target.value)}
                 placeholder="Summarize what you built and who it helps (max 360 characters)."
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7657FF]"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF9933]"
               />
             </div>
 
@@ -177,7 +246,7 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
                 value={problemStatement}
                 onChange={(e) => setProblemStatement(e.target.value)}
                 placeholder="What challenge does this project address?"
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7657FF]"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF9933]"
               />
             </div>
 
@@ -189,19 +258,7 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
                 value={proposedSolution}
                 onChange={(e) => setProposedSolution(e.target.value)}
                 placeholder="Explain your architecture, hardware, or product approach."
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7657FF]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Project Leader *</label>
-              <input
-                type="text"
-                required
-                maxLength={100}
-                value={leaderName}
-                onChange={(e) => setLeaderName(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7657FF]"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF9933]"
               />
             </div>
 
@@ -211,19 +268,19 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
                 type="text"
                 value={teamMembers}
                 onChange={(e) => setTeamMembers(e.target.value)}
-                placeholder="Alex, Priya, Sam"
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7657FF]"
+                placeholder="Team member names"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF9933]"
               />
             </div>
 
-            <div className="sm:col-span-2">
+            <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Technologies Used (comma separated)</label>
               <input
                 type="text"
                 value={technologies}
                 onChange={(e) => setTechnologies(e.target.value)}
                 placeholder="React, TypeScript, Python, ESP32"
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7657FF]"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF9933]"
               />
             </div>
 
@@ -235,7 +292,7 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
                 value={githubUrl}
                 onChange={(e) => setGithubUrl(e.target.value)}
                 placeholder="https://github.com/..."
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7657FF]"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF9933]"
               />
             </div>
 
@@ -247,7 +304,7 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
                 value={demoUrl}
                 onChange={(e) => setDemoUrl(e.target.value)}
                 placeholder="https://..."
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7657FF]"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1020] px-3.5 py-2.5 text-sm text-[#0B1020] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF9933]"
               />
             </div>
           </div>
@@ -262,7 +319,7 @@ export function ProjectFormModal({ initial, defaultLeaderName, onClose, onSave }
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || uploadingImage}
               className="btn-primary px-6 py-2 text-sm"
             >
               {submitting ? 'Saving...' : initial ? 'Save Changes' : 'Submit Project'}

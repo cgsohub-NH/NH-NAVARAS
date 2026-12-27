@@ -1,10 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Palette, RotateCcw, Save, Sparkles, Type } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Palette, RotateCcw, Save, Sparkles, Type, Upload } from 'lucide-react';
 import { DEFAULT_APPEARANCE, type AppearanceConfigDTO } from '../db/permissions';
 import { updateAppearanceConfig } from '../lib/apiClient';
 import { useAppearance } from '../contexts/AppearanceContext';
 import { useToast } from '../contexts/ToastContext';
-import { AnimatedIndianFlag } from './AnimatedIndianFlag';
+import { BrandLogo, DEFAULT_BRAND_FAVICON, DEFAULT_BRAND_LOGO } from './BrandLogo';
 import { TricolorWaveBg } from './TricolorWaveBg';
 
 const FONT_OPTIONS = [
@@ -17,9 +17,51 @@ const FONT_OPTIONS = [
 ];
 
 const HERO_PRESETS: { value: AppearanceConfigDTO['heroBackground']; label: string; desc: string }[] = [
-  { value: 'tricolor-wave', label: 'Tricolor Wave', desc: 'Flowing saffron, white & green ambience' },
-  { value: 'aurora-navy', label: 'Aurora Navy', desc: 'Deep navy glow with purple & cyan highlights' },
-  { value: 'midnight-grid', label: 'Midnight Grid', desc: 'Architectural dark canvas with crisp lines' },
+  { value: 'tricolor-wave', label: 'Ambient Wave', desc: 'Subtle saffron, silver & emerald hero glow' },
+  { value: 'aurora-navy', label: 'Aurora Lotus', desc: 'Soft violet, cyan & saffron radial ambience' },
+  { value: 'midnight-grid', label: 'Clean Dark', desc: 'Pure dark glass surface without hero wave' },
+];
+
+const VISUAL_VARIANT_PRESETS: {
+  value: AppearanceConfigDTO['visualVariant'];
+  label: string;
+  badge: string;
+  desc: string;
+  swatchClass: string;
+  barClass: string;
+}[] = [
+  {
+    value: 'aurora-mesh-glass',
+    label: 'Aurora Mesh Glass',
+    badge: 'Default',
+    desc: 'Frosted dark glass with subtle saffron, silver & emerald ambient glow.',
+    swatchClass: 'rounded-xl border-white/15 bg-gradient-to-br from-[#FF9933]/18 via-[#E2E8F0]/10 to-[#138808]/18',
+    barClass: 'from-[#FF9933] via-[#E2E8F0]/80 to-[#138808]',
+  },
+  {
+    value: 'bento-spotlight',
+    label: 'Bento Spotlight',
+    badge: 'Modular',
+    desc: 'Elevated slate bento tiles with crisp inner highlights & cyan hover focus.',
+    swatchClass: 'rounded-lg border-slate-500/35 bg-[#0F172A] shadow-[0_1px_0_0_rgba(255,255,255,0.12)_inset]',
+    barClass: 'from-[#38BDF8] via-[#8B5CF6] to-[#FF9933]',
+  },
+  {
+    value: 'editorial-grid',
+    label: 'Editorial Grid',
+    badge: 'Minimal',
+    desc: 'Sharp hairline borders, architectural micro-grid, zero excessive glow.',
+    swatchClass: 'rounded-sm border-white/25 bg-[#0B0F19]',
+    barClass: 'from-[#FFB347] via-white/50 to-white/20',
+  },
+  {
+    value: 'telemetry-accent',
+    label: 'Telemetry Accent',
+    badge: 'Console',
+    desc: 'High-signal dot matrix backdrop, crisp cyan borders & tabular emphasis.',
+    swatchClass: 'rounded border-cyan-400/35 bg-[#070D1A]',
+    barClass: 'from-[#22D3EE] via-[#10B981] to-[#FF9933]',
+  },
 ];
 
 export function AdminAppearancePanel() {
@@ -29,6 +71,51 @@ export function AdminAppearancePanel() {
 
   const [draft, setDraft] = useState<AppearanceConfigDTO>(appearance);
   const [saving, setSaving] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+
+  const handleLogoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid PNG, JPG, WebP, or SVG image.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result) return;
+      if (file.type === 'image/svg+xml' && result.length <= 19000) {
+        updateField('logoUrl', result);
+        showToast('SVG logo loaded into preview. Click Save to persist.', 'info');
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const dim = 96;
+        canvas.width = dim;
+        canvas.height = dim;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, dim, dim);
+        const scale = Math.max(dim / img.width, dim / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, (dim - dw) / 2, (dim - dh) / 2, dw, dh);
+        const dataUrl = canvas.toDataURL('image/webp', 0.85);
+        if (dataUrl.length > 19500) {
+          showToast('Image is too large after compression. Try hosting via URL.', 'error');
+          return;
+        }
+        updateField('logoUrl', dataUrl);
+        showToast('Logo uploaded into preview. Click Save to persist.', 'info');
+      };
+      img.onerror = () => showToast('Could not read image file.', 'error');
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
 
   useEffect(() => {
     setDraft(appearance);
@@ -61,7 +148,7 @@ export function AdminAppearancePanel() {
   const handleReset = () => {
     setDraft(DEFAULT_APPEARANCE);
     applyAppearanceToDom(DEFAULT_APPEARANCE);
-    showToast('Loaded default NAVARAS tricolor branding. Click Save to persist.', 'info');
+    showToast('Loaded default NAVARAS dark glass branding. Click Save to persist.', 'info');
   };
 
   const inputCls =
@@ -76,7 +163,7 @@ export function AdminAppearancePanel() {
             Appearance &amp; Branding Settings
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Live-preview and persist colors, typography, tagline, logo, and Indian tricolor animation settings globally.
+            Live-preview and persist colors, typography, tagline, logo, and campaign accent theme settings globally.
           </p>
         </div>
         {!canEdit && (
@@ -121,6 +208,58 @@ export function AdminAppearancePanel() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* Visual Variant Preset System */}
+          <div className="space-y-3 pt-2 border-t border-slate-800/80">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Visual Variant Preset
+              </h3>
+              <span className="text-[11px] font-mono text-slate-500">
+                Active: {VISUAL_VARIANT_PRESETS.find((v) => v.value === draft.visualVariant)?.label || 'Aurora Mesh Glass'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {VISUAL_VARIANT_PRESETS.map((variant) => {
+                const active = (draft.visualVariant || 'aurora-mesh-glass') === variant.value;
+                return (
+                  <button
+                    key={variant.value}
+                    type="button"
+                    disabled={!canEdit}
+                    onClick={() => updateField('visualVariant', variant.value)}
+                    className={`group rounded-xl border p-3.5 text-left transition-all ${
+                      active
+                        ? 'border-[#FF9933] bg-[#FF9933]/10 ring-1 ring-[#FF9933]/30'
+                        : 'border-slate-800 bg-[#080B16] hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className={`relative h-9 w-12 shrink-0 overflow-hidden border ${variant.swatchClass}`}>
+                        <div className={`h-[2px] w-full bg-gradient-to-r ${variant.barClass}`} />
+                        <div className="p-1.5 grid grid-cols-2 gap-1">
+                          <span className="h-1.5 rounded-[2px] bg-white/25" />
+                          <span className="h-1.5 rounded-[2px] bg-white/15" />
+                          <span className="col-span-2 h-2 rounded-[2px] bg-white/12" />
+                        </div>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-white truncate">{variant.label}</p>
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                            {variant.badge}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-0.5 leading-snug line-clamp-2">
+                          {variant.desc}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -174,33 +313,71 @@ export function AdminAppearancePanel() {
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs text-slate-300 mb-1.5">Logo URL (optional)</label>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs text-slate-300">Logo Asset URL</label>
+                  {canEdit && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => logoInputRef.current?.click()}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#FF9933] hover:text-[#FFB347]"
+                      >
+                        <Upload className="w-3 h-3" /> Upload
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateField('logoUrl', DEFAULT_BRAND_LOGO)}
+                        className="text-[11px] font-medium text-slate-400 hover:text-white"
+                      >
+                        Default
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  onChange={handleLogoUpload}
+                  className="hidden"
+                />
                 <input
                   disabled={!canEdit}
                   value={draft.logoUrl}
                   onChange={(e) => updateField('logoUrl', e.target.value)}
-                  placeholder="https://... or leave blank for monogram"
+                  placeholder={DEFAULT_BRAND_LOGO}
                   className={inputCls}
                 />
               </div>
-              <div>
-                <label className="block text-xs text-slate-300 mb-1.5">Favicon URL</label>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs text-slate-300">Favicon URL</label>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => updateField('faviconUrl', DEFAULT_BRAND_FAVICON)}
+                      className="text-[11px] font-medium text-slate-400 hover:text-white"
+                    >
+                      Default
+                    </button>
+                  )}
+                </div>
                 <input
                   disabled={!canEdit}
                   value={draft.faviconUrl}
                   onChange={(e) => updateField('faviconUrl', e.target.value)}
-                  placeholder="/favicon.svg"
+                  placeholder={DEFAULT_BRAND_FAVICON}
                   className={inputCls}
                 />
               </div>
             </div>
           </div>
 
-          {/* Hero & Animation Controls */}
+          {/* Hero & Campaign Accent Controls */}
           <div className="space-y-3 pt-2 border-t border-slate-800/80">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#138808]" /> Hero &amp; Indian Tricolor Motion
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400" /> Hero &amp; Campaign Accent Themes
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {HERO_PRESETS.map((preset) => {
@@ -225,7 +402,10 @@ export function AdminAppearancePanel() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-              <label className="flex items-center gap-2.5 rounded-xl border border-slate-800 bg-[#080B16] px-3.5 py-2.5 cursor-pointer">
+              <label
+                className="flex items-center gap-2.5 rounded-xl border border-slate-800 bg-[#080B16] px-3.5 py-2.5 cursor-pointer"
+                title="Enable or disable the Hero ambient wave and subtle section radial glows"
+              >
                 <input
                   type="checkbox"
                   disabled={!canEdit}
@@ -233,7 +413,7 @@ export function AdminAppearancePanel() {
                   onChange={(e) => updateField('showTricolorAnimation', e.target.checked)}
                   className="h-4 w-4 accent-[#FF9933]"
                 />
-                <span className="text-xs font-medium text-slate-200">Tricolor Animation</span>
+                <span className="text-xs font-medium text-slate-200">Campaign Accent Themes</span>
               </label>
 
               <div>
@@ -303,56 +483,43 @@ export function AdminAppearancePanel() {
             </div>
 
             <div
-              className="relative overflow-hidden rounded-xl border border-slate-800 p-6 min-h-[300px] flex flex-col justify-between"
+              className="nv-hero-card nv-section-surface relative overflow-hidden border p-6 min-h-[300px] flex flex-col justify-between"
               style={{ backgroundColor: draft.backgroundColor }}
             >
+              <div className="nv-accent-bar absolute top-0 inset-x-0" aria-hidden="true" />
               <TricolorWaveBg
                 visible={draft.heroBackground === 'tricolor-wave' && draft.showTricolorAnimation}
                 intensity={draft.animationIntensity}
                 showParticles={false}
               />
-              {draft.heroBackground === 'aurora-navy' && (
+              {draft.heroBackground === 'aurora-navy' && draft.showTricolorAnimation && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 opacity-30"
+                  className="pointer-events-none absolute inset-0 opacity-20"
                   style={{
                     background: `radial-gradient(ellipse at 20% 20%, ${draft.secondaryColor}, transparent 60%), radial-gradient(ellipse at 80% 80%, ${draft.accentColor}, transparent 60%)`,
                   }}
                 />
               )}
 
-              <div className="relative z-10 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  {draft.logoUrl ? (
-                    <img src={draft.logoUrl} alt="Logo preview" className="h-7 w-7 rounded-md object-cover" />
-                  ) : (
-                    <div
-                      className="h-7 w-7 rounded-md flex items-center justify-center font-bold text-xs text-white"
-                      style={{
-                        background: `linear-gradient(135deg, ${draft.primaryColor}, ${draft.secondaryColor})`,
-                      }}
-                    >
-                      N
-                    </div>
-                  )}
-                  <span
-                    className="font-bold tracking-tight text-sm text-white"
-                    style={{ fontFamily: `"${draft.headingFont}", sans-serif` }}
-                  >
-                    NAVARAS
-                  </span>
-                </div>
+              <div className="relative z-10 flex items-center justify-between gap-3 pt-1">
+                <BrandLogo size={34} logoUrl={draft.logoUrl} onDark />
                 <span className="text-[11px] font-medium" style={{ color: draft.accentColor }}>
                   {draft.defaultTheme === 'dark' ? 'Dark Default' : 'Light Default'}
                 </span>
               </div>
 
-              <div className="relative z-10 my-5 flex flex-col items-center">
-                <AnimatedIndianFlag
-                  width={180}
-                  intensity={draft.animationIntensity}
-                  animate={draft.showTricolorAnimation}
-                />
+              <div className="nv-surface-card relative z-10 my-5 border px-4 py-3 text-center">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">
+                  {VISUAL_VARIANT_PRESETS.find((v) => v.value === draft.visualVariant)?.label || 'Aurora Mesh Glass'}
+                </p>
+                <p className="text-[10px] font-mono text-slate-400 mt-1">
+                  {draft.showTricolorAnimation
+                    ? `Accents On · ${
+                        HERO_PRESETS.find((p) => p.value === draft.heroBackground)?.label || 'Ambient Wave'
+                      }`
+                    : 'Accents Off · Clean Dark Surface'}
+                </p>
               </div>
 
               <div className="relative z-10 space-y-3">
@@ -391,11 +558,7 @@ export function AdminAppearancePanel() {
               </div>
             </div>
 
-            <div className="h-1 w-full rounded-full overflow-hidden flex">
-              <div className="flex-1 bg-[#FF9933]" />
-              <div className="flex-1 bg-white" />
-              <div className="flex-1 bg-[#138808]" />
-            </div>
+            <div className="nv-accent-bar w-full rounded-full" />
           </div>
         </div>
       </div>

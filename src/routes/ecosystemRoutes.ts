@@ -351,7 +351,7 @@ ecosystemRouter.get('/ecosystem/dashboard', requireAuth, async (req: AuthRequest
       user?.state,
       safeJsonArray(user?.skillsJson).length > 0 ? 'skills' : '',
       safeJsonArray(user?.interestsJson).length > 0 ? 'interests' : '',
-      user?.githubUrl || user?.linkedinUrl || user?.portfolioUrl,
+      user?.linkedinUrl,
       user?.consentPrivacyAccepted ? 'consent' : '',
     ];
     const completionPct = Math.round((fields.filter(Boolean).length / fields.length) * 100);

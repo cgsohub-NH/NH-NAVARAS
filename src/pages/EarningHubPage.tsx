@@ -38,11 +38,17 @@ export function EarningHubPage({ onNavigate }: { onNavigate: (route: PageRoute, 
   const [submitting, setSubmitting] = useState(false);
 
   const loadAll = useCallback(async () => {
+    if (!user) {
+      setOpportunities([]);
+      setMyApps([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const [opps, apps] = await Promise.all([
         fetchEarningOpportunities(category),
-        user ? fetchMyEarningApplications().catch(() => []) : Promise.resolve([]),
+        fetchMyEarningApplications().catch(() => []),
       ]);
       setOpportunities(opps);
       setMyApps(apps);
@@ -92,36 +98,39 @@ export function EarningHubPage({ onNavigate }: { onNavigate: (route: PageRoute, 
   };
 
   return (
+    <div className="relative z-10 min-h-[75vh] bg-[#080B16]">
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
       {/* Hero */}
-      <div className="rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-[#071222] via-[#0B172B] to-[#08151E] p-7 sm:p-10 relative overflow-hidden">
+      <div className="rounded-3xl border border-emerald-500/30 bg-[#0C1224] p-7 sm:p-10 relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-2xl space-y-3">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-300">
-              <BadgeCheck className="w-4 h-4" /> Verified Paid Opportunities Only
+              <BadgeCheck className="w-4 h-4" /> Admin-Approved Paid Opportunities
             </span>
             <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
               NAVARAS Earning Hub
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
-              Discover genuine freelance projects, paid internships, sponsored competitions, company projects, and approved rewards.
+              Discover verified student hiring, live paid projects, internships, sponsored competitions, and Admin-approved placements.
               Unpaid listings are never shown as paid, and XP is an experience metric — never converted to cash automatically.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5 shrink-0">
-            <button
-              onClick={() => onNavigate('/dashboard', '?tab=wallet')}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-5 py-2.5 text-xs font-bold text-[#05101A]"
-            >
-              <Wallet className="w-4 h-4" /> Open My Wallet
-            </button>
-            <button
-              onClick={() => onNavigate('/dashboard', '?tab=work-with-navaras')}
-              className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 px-5 py-2.5 text-xs font-semibold text-cyan-200"
-            >
-              <Briefcase className="w-4 h-4" /> Work With NAVARAS
-            </button>
-          </div>
+          {user && (
+            <div className="flex flex-wrap gap-2.5 shrink-0">
+              <button
+                onClick={() => onNavigate('/dashboard', '?tab=wallet')}
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-5 py-2.5 text-xs font-bold text-[#05101A]"
+              >
+                <Wallet className="w-4 h-4" /> Open My Wallet
+              </button>
+              <button
+                onClick={() => onNavigate('/dashboard', '?tab=work-with-navaras')}
+                className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 px-5 py-2.5 text-xs font-semibold text-cyan-200"
+              >
+                <Briefcase className="w-4 h-4" /> Work With NAVARAS
+              </button>
+            </div>
+          )}
         </div>
         <div className="mt-5 flex flex-wrap gap-2 text-[11px] text-slate-300">
           <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1">
@@ -133,149 +142,175 @@ export function EarningHubPage({ onNavigate }: { onNavigate: (route: PageRoute, 
         </div>
       </div>
 
-      {/* Category Filters */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => setCategory('all')}
-          className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition ${
-            category === 'all'
-              ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
-              : 'border-white/10 bg-[#0C1224] text-slate-300 hover:text-white'
-          }`}
-        >
-          All Paid Opportunities
-        </button>
-        {(Object.entries(EARNING_CATEGORY_LABELS) as [EarningCategory, string][]).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setCategory(key)}
-            className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition ${
-              category === key
-                ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
-                : 'border-white/10 bg-[#0C1224] text-slate-300 hover:text-white'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* Opportunities Grid */}
-      {loading ? (
-        <div className="rounded-2xl border border-white/10 bg-[#0C1224] p-12 text-center text-sm text-slate-400">
-          Loading verified paid opportunities...
-        </div>
-      ) : opportunities.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/15 bg-[#0C1224] p-12 text-center space-y-3">
-          <IndianRupee className="w-8 h-8 mx-auto text-emerald-400/70" />
-          <h2 className="text-base font-bold text-white">No verified paid listings in this category yet</h2>
-          <p className="text-xs text-slate-400 max-w-md mx-auto">
-            Administrators only publish genuine paid opportunities after verifying reward amounts and payment terms.
-            You can also browse internal NAVARAS roles or external career internships.
+      {!user ? (
+        <div className="rounded-3xl border border-slate-800 bg-[#0C1224] p-10 sm:p-14 text-center space-y-4">
+          <ShieldCheck className="w-10 h-10 mx-auto text-emerald-400" />
+          <h2 className="text-xl font-bold text-white">Sign in to access live paid work &amp; earning opportunities</h2>
+          <p className="text-sm text-slate-400 max-w-lg mx-auto">
+            Student hiring placements, live paid projects, and approved payouts are visible exclusively to verified, signed-in NAVARAS members.
           </p>
-          <div className="flex justify-center gap-2 pt-2">
-            <button onClick={() => onNavigate('/career')} className="rounded-xl border border-white/15 px-4 py-2 text-xs font-semibold text-white">
-              Browse Career Hub
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <button
+              onClick={() => onNavigate('/auth', 'mode=login')}
+              className="btn-primary px-6 py-2.5 text-sm"
+            >
+              Sign In
             </button>
-            <button onClick={() => onNavigate('/competitions')} className="rounded-xl bg-[#FF9933] px-4 py-2 text-xs font-bold text-[#080B16]">
-              Explore Competitions
+            <button
+              onClick={() => onNavigate('/auth', 'mode=signup')}
+              className="btn-secondary px-6 py-2.5 text-sm"
+            >
+              Register Student Account
             </button>
           </div>
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
-          {opportunities.map((opp) => {
-            const already = appliedIds.has(opp.id);
-            return (
-              <article
-                key={opp.id}
-                className="rounded-2xl border border-white/10 hover:border-emerald-400/45 bg-[#0C1224] p-6 flex flex-col justify-between gap-4 transition"
+        <>
+          {/* Category Filters */}
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setCategory('all')}
+              className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition ${
+                category === 'all'
+                  ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
+                  : 'border-white/10 bg-[#0C1224] text-slate-300 hover:text-white'
+              }`}
+            >
+              All Paid Opportunities
+            </button>
+            {(Object.entries(EARNING_CATEGORY_LABELS) as [EarningCategory, string][]).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setCategory(key)}
+                className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition ${
+                  category === key
+                    ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
+                    : 'border-white/10 bg-[#0C1224] text-slate-300 hover:text-white'
+                }`}
               >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
-                        <BadgeCheck className="w-3.5 h-3.5" /> {EARNING_CATEGORY_LABELS[opp.category] || opp.category}
-                      </span>
-                      <h2 className="text-lg font-bold text-white mt-0.5">{opp.title}</h2>
-                      <p className="text-xs text-slate-400">{opp.organizationName}</p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-xl font-bold text-emerald-300">
-                        ₹{opp.rewardAmountInr.toLocaleString('en-IN')}
-                      </p>
-                      <p className="text-[11px] text-slate-400 uppercase">{opp.rewardType.replace('_', ' ')}</p>
-                    </div>
-                  </div>
+                {label}
+              </button>
+            ))}
+          </div>
 
-                  <p className="text-sm text-slate-300 leading-relaxed">{opp.description}</p>
-
-                  {opp.responsibilities && (
-                    <div className="rounded-xl bg-white/[0.03] border border-white/10 p-3 text-xs text-slate-300">
-                      <p className="font-semibold text-slate-400 uppercase text-[10px] mb-1">Responsibilities</p>
-                      <p className="whitespace-pre-line">{opp.responsibilities}</p>
-                    </div>
-                  )}
-
-                  {opp.skills.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {opp.skills.map((s) => (
-                        <span key={s} className="text-[11px] px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-200">
-                          {s}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-white/10">
-                    <div>
-                      <p className="text-slate-500">Eligibility</p>
-                      <p className="text-slate-200">{opp.eligibility || 'Open to eligible students'}</p>
-                    </div>
-                    <div>
-                      <p className="text-slate-500">Deadline</p>
-                      <p className="text-amber-300 flex items-center gap-1">
-                        <Clock className="w-3 h-3" /> {opp.deadline || 'Open until filled'}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-slate-400">
-                    <strong className="text-slate-300">Payment Conditions:</strong> {opp.paymentConditions}
-                  </p>
-                  {opp.termsConditions && (
-                    <p className="text-[11px] text-slate-400">
-                      <strong className="text-slate-300">Terms:</strong> {opp.termsConditions}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 pt-2">
-                  <button
-                    disabled={already}
-                    onClick={() => (user ? setApplying(opp) : onNavigate('/auth'))}
-                    className={`flex-1 rounded-xl py-2.5 text-xs font-bold transition ${
-                      already
-                        ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 cursor-default'
-                        : 'bg-[#FF9933] hover:brightness-110 text-[#080B16]'
-                    }`}
+          {/* Opportunities Grid */}
+          {loading ? (
+            <div className="rounded-2xl border border-white/10 bg-[#0C1224] p-12 text-center text-sm text-slate-400">
+              Loading verified paid opportunities...
+            </div>
+          ) : opportunities.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/15 bg-[#0C1224] p-12 text-center space-y-3">
+              <IndianRupee className="w-8 h-8 mx-auto text-emerald-400/70" />
+              <h2 className="text-base font-bold text-white">No verified paid listings in this category yet</h2>
+              <p className="text-xs text-slate-400 max-w-md mx-auto">
+                Administrators only publish genuine paid opportunities after verifying reward amounts and payment terms.
+                You can also browse approved partner roles inside the Community Hiring Roles tab.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2 pt-2">
+                <button onClick={() => onNavigate('/community')} className="rounded-xl border border-white/15 px-4 py-2 text-xs font-semibold text-white">
+                  Browse Hiring Roles
+                </button>
+                <button onClick={() => onNavigate('/competitions')} className="rounded-xl bg-[#FF9933] px-4 py-2 text-xs font-bold text-[#080B16]">
+                  Explore Competitions
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-5 md:grid-cols-2">
+              {opportunities.map((opp) => {
+                const already = appliedIds.has(opp.id);
+                return (
+                  <article
+                    key={opp.id}
+                    className="rounded-2xl border border-white/10 hover:border-emerald-400/45 bg-[#0C1224] p-6 flex flex-col justify-between gap-4 transition"
                   >
-                    {already ? 'Applied' : user ? 'Apply Now' : 'Sign In to Apply'}
-                  </button>
-                  {opp.applyUrl && (
-                    <a
-                      href={opp.applyUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-xl border border-white/15 px-3.5 py-2.5 text-xs font-semibold text-cyan-300 hover:bg-white/5"
-                    >
-                      External Link <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                            <BadgeCheck className="w-3.5 h-3.5" /> {EARNING_CATEGORY_LABELS[opp.category] || opp.category}
+                          </span>
+                          <h2 className="text-lg font-bold text-white mt-0.5">{opp.title}</h2>
+                          <p className="text-xs text-slate-400">{opp.organizationName}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-xl font-bold text-emerald-300">
+                            ₹{opp.rewardAmountInr.toLocaleString('en-IN')}
+                          </p>
+                          <p className="text-[11px] text-slate-400 uppercase">{opp.rewardType.replace('_', ' ')}</p>
+                        </div>
+                      </div>
+
+                      <p className="text-sm text-slate-300 leading-relaxed">{opp.description}</p>
+
+                      {opp.responsibilities && (
+                        <div className="rounded-xl bg-white/[0.03] border border-white/10 p-3 text-xs text-slate-300">
+                          <p className="font-semibold text-slate-400 uppercase text-[10px] mb-1">Responsibilities</p>
+                          <p className="whitespace-pre-line">{opp.responsibilities}</p>
+                        </div>
+                      )}
+
+                      {opp.skills.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {opp.skills.map((s) => (
+                            <span key={s} className="text-[11px] px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-200">
+                              {s}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-white/10">
+                        <div>
+                          <p className="text-slate-500">Eligibility</p>
+                          <p className="text-slate-200">{opp.eligibility || 'Open to eligible students'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500">Deadline</p>
+                          <p className="text-amber-300 flex items-center gap-1">
+                            <Clock className="w-3 h-3" /> {opp.deadline || 'Open until filled'}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        <strong className="text-slate-300">Payment Conditions:</strong> {opp.paymentConditions}
+                      </p>
+                      {opp.termsConditions && (
+                        <p className="text-[11px] text-slate-400">
+                          <strong className="text-slate-300">Terms:</strong> {opp.termsConditions}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2">
+                      <button
+                        disabled={already}
+                        onClick={() => setApplying(opp)}
+                        className={`flex-1 rounded-xl py-2.5 text-xs font-bold transition ${
+                          already
+                            ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 cursor-default'
+                            : 'bg-[#FF9933] hover:brightness-110 text-[#080B16]'
+                        }`}
+                      >
+                        {already ? 'Applied' : 'Apply Now'}
+                      </button>
+                      {opp.applyUrl && (
+                        <a
+                          href={opp.applyUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-xl border border-white/15 px-3.5 py-2.5 text-xs font-semibold text-cyan-300 hover:bg-white/5"
+                        >
+                          External Link <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
 
       {/* My Applications */}
@@ -336,6 +371,7 @@ export function EarningHubPage({ onNavigate }: { onNavigate: (route: PageRoute, 
           </div>
         </div>
       )}
+    </div>
     </div>
   );
 }

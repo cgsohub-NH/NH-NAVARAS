@@ -2,6 +2,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -17,22 +18,24 @@ import {
 import {
   DEFAULT_SITE_STATS,
   getInitials,
-  SAMPLE_ANNOUNCEMENTS,
-  SAMPLE_DISCUSSIONS,
-  SAMPLE_EVENTS,
-  SAMPLE_PROJECTS,
   SAMPLE_TEAM,
   SAMPLE_TESTIMONIALS,
 } from './constants';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import { clampStr } from './validation';
+import { clampStr, sanitizeProjectImageUrl } from './validation';
 import type {
   Announcement,
+  CmsSectionConfig,
+  CommunityGroup,
   ConnectionRequest,
   ContactMessage,
   DiscussionPost,
   DiscussionReply,
   EventItem,
+  HiringPayoutStatus,
+  HiringRoleRequest,
+  HiringRoleStatus,
+  HiringRoleType,
   NotificationItem,
   ProjectComment,
   ProjectCommentReply,
@@ -63,8 +66,11 @@ export async function fetchSiteStats(): Promise<SiteStats> {
         officialEmail: typeof d.officialEmail === 'string' ? d.officialEmail : DEFAULT_SITE_STATS.officialEmail,
         campusAddress: typeof d.campusAddress === 'string' ? d.campusAddress : DEFAULT_SITE_STATS.campusAddress,
         tagline: typeof d.tagline === 'string' ? d.tagline : 'Where Ideas Connect, Innovation Begins.',
+        footerDescription: typeof d.footerDescription === 'string' ? d.footerDescription : '',
         introVideoUrl: typeof d.introVideoUrl === 'string' ? d.introVideoUrl : '',
         githubUrl: typeof d.githubUrl === 'string' ? d.githubUrl : '',
+        xUrl: typeof d.xUrl === 'string' ? d.xUrl : '',
+        discordUrl: typeof d.discordUrl === 'string' ? d.discordUrl : '',
         linkedinUrl: typeof d.linkedinUrl === 'string' ? d.linkedinUrl : '',
         instagramUrl: typeof d.instagramUrl === 'string' ? d.instagramUrl : '',
         youtubeUrl: typeof d.youtubeUrl === 'string' ? d.youtubeUrl : '',
@@ -89,8 +95,11 @@ export async function saveSiteStats(stats: SiteStats, adminUid: string): Promise
       officialEmail: clampStr(stats.officialEmail, 200),
       campusAddress: clampStr(stats.campusAddress, 300),
       tagline: clampStr(stats.tagline || 'Where Ideas Connect, Innovation Begins.', 160),
+      footerDescription: clampStr(stats.footerDescription || '', 360),
       introVideoUrl: clampStr(stats.introVideoUrl || '', 300),
       githubUrl: clampStr(stats.githubUrl || '', 300),
+      xUrl: clampStr(stats.xUrl || '', 300),
+      discordUrl: clampStr(stats.discordUrl || '', 300),
       linkedinUrl: clampStr(stats.linkedinUrl || '', 300),
       instagramUrl: clampStr(stats.instagramUrl || '', 300),
       youtubeUrl: clampStr(stats.youtubeUrl || '', 300),
@@ -104,25 +113,58 @@ export async function saveSiteStats(stats: SiteStats, adminUid: string): Promise
 }
 
 // ---- Events ----
+export function sortEventsByDisplayOrder(items: EventItem[]): EventItem[] {
+  return [...items].sort((a, b) => {
+    const orderA = typeof a.displayOrder === 'number' ? a.displayOrder : 9999;
+    const orderB = typeof b.displayOrder === 'number' ? b.displayOrder : 9999;
+    if (orderA !== orderB) return orderA - orderB;
+    return toMillis(b.createdAt) - toMillis(a.createdAt);
+  });
+}
+
+/**
+ * Fetches published events for authenticated students only.
+ * Firestore security rules block unauthenticated reads and Draft events.
+ */
 export async function fetchEvents(): Promise<{ items: EventItem[]; isSample: boolean }> {
   try {
     const q = query(
       collection(db, 'events'),
+      where('published', '==', true),
       where('status', 'in', ['upcoming', 'ongoing', 'past']),
       limit(50)
     );
     const snap = await getDocs(q);
-    if (snap.empty) return { items: SAMPLE_EVENTS, isSample: true };
-    return { items: mapDocs<EventItem>(snap), isSample: false };
+    if (snap.empty) return { items: [], isSample: false };
+    return { items: sortEventsByDisplayOrder(mapDocs<EventItem>(snap)), isSample: false };
   } catch (error) {
-    console.warn('Events fallback:', error);
-    return { items: SAMPLE_EVENTS, isSample: true };
+    console.warn('Unable to load published events:', error);
+    return { items: [], isSample: false };
   }
 }
 
-export async function createEvent(data: Omit<EventItem, 'id' | 'createdAt' | 'updatedAt' | 'registeredCount' | 'createdBy'>, uid: string): Promise<string> {
+export async function fetchAllEventsForAdmin(): Promise<EventItem[]> {
   const path = 'events';
   try {
+    const q = query(collection(db, path), limit(100));
+    const snap = await getDocs(q);
+    return sortEventsByDisplayOrder(mapDocs<EventItem>(snap));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createEvent(
+  data: Omit<EventItem, 'id' | 'createdAt' | 'updatedAt' | 'registeredCount' | 'createdBy'>,
+  uid: string
+): Promise<string> {
+  const path = 'events';
+  try {
+    const safeImageUrl = sanitizeProjectImageUrl(data.imageUrl);
+    const safeOrder =
+      typeof data.displayOrder === 'number' && Number.isFinite(data.displayOrder)
+        ? Math.min(10000, Math.max(0, Math.floor(data.displayOrder)))
+        : 0;
     const docRef = await addDoc(collection(db, path), {
       title: clampStr(data.title, 160),
       category: data.category,
@@ -131,8 +173,11 @@ export async function createEvent(data: Omit<EventItem, 'id' | 'createdAt' | 'up
       time: clampStr(data.time, 60),
       venue: clampStr(data.venue, 160),
       description: clampStr(data.description, 2500),
-      bannerKey: clampStr(data.bannerKey || 'hackathon', 80),
-      capacity: Math.max(1, Math.floor(data.capacity)),
+      bannerKey: clampStr(data.bannerKey || '', 80),
+      imageUrl: safeImageUrl,
+      displayOrder: safeOrder,
+      published: data.published !== undefined ? Boolean(data.published) : false,
+      capacity: Math.min(10000, Math.max(1, Math.floor(data.capacity))),
       registeredCount: 0,
       organizer: clampStr(data.organizer || 'NAVARAS Campus Team', 120),
       featured: Boolean(data.featured),
@@ -149,20 +194,42 @@ export async function createEvent(data: Omit<EventItem, 'id' | 'createdAt' | 'up
 export async function updateEvent(id: string, data: Partial<EventItem>): Promise<void> {
   const path = `events/${id}`;
   try {
-    await updateDoc(doc(db, 'events', id), {
-      ...(data.title !== undefined ? { title: clampStr(data.title, 160) } : {}),
-      ...(data.category !== undefined ? { category: data.category } : {}),
-      ...(data.status !== undefined ? { status: data.status } : {}),
-      ...(data.date !== undefined ? { date: clampStr(data.date, 60) } : {}),
-      ...(data.time !== undefined ? { time: clampStr(data.time, 60) } : {}),
-      ...(data.venue !== undefined ? { venue: clampStr(data.venue, 160) } : {}),
-      ...(data.description !== undefined ? { description: clampStr(data.description, 2500) } : {}),
-      ...(data.bannerKey !== undefined ? { bannerKey: clampStr(data.bannerKey, 80) } : {}),
-      ...(data.capacity !== undefined ? { capacity: Math.max(1, Math.floor(data.capacity)) } : {}),
-      ...(data.organizer !== undefined ? { organizer: clampStr(data.organizer, 120) } : {}),
-      ...(data.featured !== undefined ? { featured: Boolean(data.featured) } : {}),
-      updatedAt: serverTimestamp(),
+    const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (data.title !== undefined) payload.title = clampStr(data.title, 160);
+    if (data.category !== undefined) payload.category = data.category;
+    if (data.status !== undefined) payload.status = data.status;
+    if (data.date !== undefined) payload.date = clampStr(data.date, 60);
+    if (data.time !== undefined) payload.time = clampStr(data.time, 60);
+    if (data.venue !== undefined) payload.venue = clampStr(data.venue, 160);
+    if (data.description !== undefined) payload.description = clampStr(data.description, 2500);
+    if (data.bannerKey !== undefined) payload.bannerKey = clampStr(data.bannerKey, 80);
+    if (data.imageUrl !== undefined) payload.imageUrl = sanitizeProjectImageUrl(data.imageUrl);
+    if (data.displayOrder !== undefined && Number.isFinite(data.displayOrder)) {
+      payload.displayOrder = Math.min(10000, Math.max(0, Math.floor(data.displayOrder)));
+    }
+    if (data.published !== undefined) payload.published = Boolean(data.published);
+    if (data.capacity !== undefined) {
+      payload.capacity = Math.min(10000, Math.max(1, Math.floor(data.capacity)));
+    }
+    if (data.organizer !== undefined) payload.organizer = clampStr(data.organizer, 120);
+    if (data.featured !== undefined) payload.featured = Boolean(data.featured);
+    await updateDoc(doc(db, 'events', id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function reorderEvents(orderedIds: string[]): Promise<void> {
+  const path = 'events';
+  try {
+    const batch = writeBatch(db);
+    orderedIds.slice(0, 100).forEach((id, index) => {
+      batch.update(doc(db, 'events', id), {
+        displayOrder: index,
+        updatedAt: serverTimestamp(),
+      });
     });
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -253,6 +320,27 @@ export async function fetchAllRegistrations(): Promise<RegistrationItem[]> {
 }
 
 // ---- Projects ----
+function toMillis(ts: unknown): number {
+  if (!ts) return 0;
+  if (typeof ts === 'object' && ts !== null && 'toMillis' in ts && typeof (ts as { toMillis: () => number }).toMillis === 'function') {
+    return (ts as { toMillis: () => number }).toMillis();
+  }
+  if (typeof ts === 'string') {
+    const parsed = Date.parse(ts);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  return 0;
+}
+
+export function sortProjectsByDisplayOrder(items: ProjectItem[]): ProjectItem[] {
+  return [...items].sort((a, b) => {
+    const orderA = typeof a.displayOrder === 'number' ? a.displayOrder : 9999;
+    const orderB = typeof b.displayOrder === 'number' ? b.displayOrder : 9999;
+    if (orderA !== orderB) return orderA - orderB;
+    return toMillis(b.createdAt) - toMillis(a.createdAt);
+  });
+}
+
 export async function fetchApprovedProjects(): Promise<{ items: ProjectItem[]; isSample: boolean }> {
   try {
     const q = query(
@@ -261,11 +349,11 @@ export async function fetchApprovedProjects(): Promise<{ items: ProjectItem[]; i
       limit(60)
     );
     const snap = await getDocs(q);
-    if (snap.empty) return { items: SAMPLE_PROJECTS, isSample: true };
-    return { items: mapDocs<ProjectItem>(snap), isSample: false };
+    if (snap.empty) return { items: [], isSample: false };
+    return { items: sortProjectsByDisplayOrder(mapDocs<ProjectItem>(snap)), isSample: false };
   } catch (error) {
-    console.warn('Projects fallback:', error);
-    return { items: SAMPLE_PROJECTS, isSample: true };
+    console.warn('Unable to load approved projects:', error);
+    return { items: [], isSample: false };
   }
 }
 
@@ -274,7 +362,7 @@ export async function fetchUserProjects(uid: string): Promise<ProjectItem[]> {
   try {
     const q = query(collection(db, path), where('ownerId', '==', uid), limit(50));
     const snap = await getDocs(q);
-    return mapDocs<ProjectItem>(snap);
+    return sortProjectsByDisplayOrder(mapDocs<ProjectItem>(snap));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -285,7 +373,7 @@ export async function fetchAllProjectsForAdmin(): Promise<ProjectItem[]> {
   try {
     const q = query(collection(db, path), limit(100));
     const snap = await getDocs(q);
-    return mapDocs<ProjectItem>(snap);
+    return sortProjectsByDisplayOrder(mapDocs<ProjectItem>(snap));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -303,13 +391,22 @@ export async function createProject(
     leaderName: string;
     githubUrl: string;
     demoUrl: string;
-    thumbnailKey: string;
+    thumbnailKey?: string;
+    imageUrl?: string;
+    status?: ProjectItem['status'];
+    featured?: boolean;
+    displayOrder?: number;
   },
   ownerId: string,
   isAdminUser: boolean
 ): Promise<string> {
   const path = 'projects';
   try {
+    const safeImageUrl = sanitizeProjectImageUrl(input.imageUrl);
+    const safeOrder =
+      isAdminUser && typeof input.displayOrder === 'number' && Number.isFinite(input.displayOrder)
+        ? Math.min(10000, Math.max(0, Math.floor(input.displayOrder)))
+        : 0;
     const docRef = await addDoc(collection(db, path), {
       title: clampStr(input.title, 140),
       shortDescription: clampStr(input.shortDescription, 360),
@@ -322,9 +419,11 @@ export async function createProject(
       ownerId,
       githubUrl: clampStr(input.githubUrl, 300),
       demoUrl: clampStr(input.demoUrl, 300),
-      thumbnailKey: clampStr(input.thumbnailKey || 'heroLab', 80),
-      status: isAdminUser ? 'approved' : 'pending',
-      featured: false,
+      thumbnailKey: clampStr(input.thumbnailKey || '', 80),
+      imageUrl: safeImageUrl,
+      displayOrder: safeOrder,
+      status: isAdminUser ? input.status || 'approved' : 'pending',
+      featured: isAdminUser ? Boolean(input.featured) : false,
       likesCount: 0,
       commentsCount: 0,
       ratingCount: 0,
@@ -355,9 +454,29 @@ export async function updateProject(id: string, data: Partial<ProjectItem>): Pro
     if (data.githubUrl !== undefined) payload.githubUrl = clampStr(data.githubUrl, 300);
     if (data.demoUrl !== undefined) payload.demoUrl = clampStr(data.demoUrl, 300);
     if (data.thumbnailKey !== undefined) payload.thumbnailKey = clampStr(data.thumbnailKey, 80);
+    if (data.imageUrl !== undefined) payload.imageUrl = sanitizeProjectImageUrl(data.imageUrl);
+    if (data.displayOrder !== undefined && Number.isFinite(data.displayOrder)) {
+      payload.displayOrder = Math.min(10000, Math.max(0, Math.floor(data.displayOrder)));
+    }
     if (data.status !== undefined) payload.status = data.status;
     if (data.featured !== undefined) payload.featured = Boolean(data.featured);
     await updateDoc(doc(db, 'projects', id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function reorderProjects(orderedIds: string[]): Promise<void> {
+  const path = 'projects';
+  try {
+    const batch = writeBatch(db);
+    orderedIds.slice(0, 100).forEach((id, index) => {
+      batch.update(doc(db, 'projects', id), {
+        displayOrder: index,
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -757,11 +876,11 @@ export async function fetchAnnouncements(): Promise<{ items: Announcement[]; isS
   try {
     const q = query(collection(db, 'announcements'), limit(40));
     const snap = await getDocs(q);
-    if (snap.empty) return { items: SAMPLE_ANNOUNCEMENTS, isSample: true };
+    if (snap.empty) return { items: [], isSample: false };
     const items = mapDocs<Announcement>(snap).sort((a, b) => Number(b.pinned) - Number(a.pinned));
     return { items, isSample: false };
   } catch {
-    return { items: SAMPLE_ANNOUNCEMENTS, isSample: true };
+    return { items: [], isSample: false };
   }
 }
 
@@ -804,10 +923,10 @@ export async function fetchDiscussions(): Promise<{ items: DiscussionPost[]; isS
   try {
     const q = query(collection(db, 'discussions'), limit(40));
     const snap = await getDocs(q);
-    if (snap.empty) return { items: SAMPLE_DISCUSSIONS, isSample: true };
+    if (snap.empty) return { items: [], isSample: false };
     return { items: mapDocs<DiscussionPost>(snap), isSample: false };
   } catch {
-    return { items: SAMPLE_DISCUSSIONS, isSample: true };
+    return { items: [], isSample: false };
   }
 }
 
@@ -987,57 +1106,264 @@ export async function markNotificationRead(id: string): Promise<void> {
   }
 }
 
+// ---- Community Groups (Admin-managed, signed-in student view) ----
+export async function fetchCommunityGroups(includeInactive = false): Promise<CommunityGroup[]> {
+  try {
+    const q = includeInactive
+      ? query(collection(db, 'community_groups'), limit(100))
+      : query(collection(db, 'community_groups'), where('active', '==', true), limit(100));
+    const snap = await getDocs(q);
+    const items = mapDocs<CommunityGroup>(snap);
+    return items.sort((a, b) => (a.displayOrder ?? 999) - (b.displayOrder ?? 999));
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCommunityGroup(input: {
+  id?: string;
+  name: string;
+  cadence: string;
+  focus: string;
+  memberCount: number;
+  displayOrder: number;
+  active: boolean;
+  createdBy: string;
+}): Promise<string> {
+  const path = input.id ? `community_groups/${input.id}` : 'community_groups';
+  const basePayload = {
+    name: clampStr(input.name, 120),
+    cadence: clampStr(input.cadence || 'Weekly', 80),
+    focus: clampStr(input.focus, 400),
+    memberCount: Math.max(0, Math.min(100000, Math.floor(Number(input.memberCount) || 0))),
+    active: Boolean(input.active),
+    displayOrder: Math.max(0, Math.min(10000, Math.floor(Number(input.displayOrder) || 0))),
+    updatedAt: serverTimestamp(),
+  };
+  try {
+    if (input.id) {
+      await updateDoc(doc(db, 'community_groups', input.id), basePayload);
+      return input.id;
+    }
+    const ref = await addDoc(collection(db, 'community_groups'), {
+      ...basePayload,
+      createdBy: input.createdBy,
+      createdAt: serverTimestamp(),
+    });
+    return ref.id;
+  } catch (error) {
+    handleFirestoreError(error, input.id ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function deleteCommunityGroup(id: string): Promise<void> {
+  const path = `community_groups/${id}`;
+  try {
+    await deleteDoc(doc(db, 'community_groups', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ---- Hiring Partner Role Requests & Directory (Admin-moderated) ----
+function sanitizeOptionalHttpUrl(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+    return trimmed.slice(0, 300);
+  }
+  return '';
+}
+
+export async function fetchApprovedHiringRoles(): Promise<HiringRoleRequest[]> {
+  try {
+    const q = query(
+      collection(db, 'hiring_role_requests'),
+      where('status', '==', 'approved'),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return mapDocs<HiringRoleRequest>(snap).sort(
+      (a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || toMillis(b.createdAt) - toMillis(a.createdAt)
+    );
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchHiringRoleRequestsForUser(uid: string): Promise<HiringRoleRequest[]> {
+  if (!uid) return [];
+  try {
+    const q = query(
+      collection(db, 'hiring_role_requests'),
+      where('submittedByUid', '==', uid),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return mapDocs<HiringRoleRequest>(snap).sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchHiringRoleRequestsForAdmin(): Promise<HiringRoleRequest[]> {
+  const path = 'hiring_role_requests';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(150)));
+    return mapDocs<HiringRoleRequest>(snap).sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createHiringRoleRequest(
+  input: {
+    title: string;
+    organization: string;
+    roleType: HiringRoleType;
+    workMode: HiringRoleRequest['workMode'];
+    compensationLabel?: string;
+    skills?: string[];
+    description: string;
+    applyUrl?: string;
+  },
+  submitter: { uid: string; name: string },
+  asAdmin?: {
+    status: HiringRoleStatus;
+    featured: boolean;
+    payoutStatus: HiringPayoutStatus;
+    adminNote?: string;
+  }
+): Promise<string> {
+  const path = 'hiring_role_requests';
+  const cleanComp = clampStr(input.compensationLabel || '', 80);
+  const cleanUrl = sanitizeOptionalHttpUrl(input.applyUrl);
+  const cleanSkills = (input.skills || []).map((s) => clampStr(s, 40)).filter(Boolean).slice(0, 12);
+  const cleanNote = clampStr(asAdmin?.adminNote || '', 400);
+  try {
+    const ref = await addDoc(collection(db, path), {
+      title: clampStr(input.title, 140),
+      organization: clampStr(input.organization, 120),
+      roleType: input.roleType,
+      workMode: input.workMode,
+      ...(cleanComp ? { compensationLabel: cleanComp } : {}),
+      payoutStatus: asAdmin ? asAdmin.payoutStatus : 'unverified',
+      ...(cleanSkills.length > 0 ? { skills: cleanSkills } : {}),
+      description: clampStr(input.description, 2000),
+      ...(cleanUrl ? { applyUrl: cleanUrl } : {}),
+      submittedByUid: submitter.uid,
+      submittedByName: clampStr(submitter.name || 'Partner', 100),
+      status: asAdmin ? asAdmin.status : 'pending',
+      featured: asAdmin ? Boolean(asAdmin.featured) : false,
+      ...(cleanNote ? { adminNote: cleanNote } : {}),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return ref.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateHiringRoleRequestByOwner(
+  id: string,
+  input: {
+    title: string;
+    organization: string;
+    roleType: HiringRoleType;
+    workMode: HiringRoleRequest['workMode'];
+    compensationLabel?: string;
+    skills?: string[];
+    description: string;
+    applyUrl?: string;
+  }
+): Promise<void> {
+  const path = `hiring_role_requests/${id}`;
+  const cleanComp = clampStr(input.compensationLabel || '', 80);
+  const cleanUrl = sanitizeOptionalHttpUrl(input.applyUrl);
+  const cleanSkills = (input.skills || []).map((s) => clampStr(s, 40)).filter(Boolean).slice(0, 12);
+  try {
+    await updateDoc(doc(db, 'hiring_role_requests', id), {
+      title: clampStr(input.title, 140),
+      organization: clampStr(input.organization, 120),
+      roleType: input.roleType,
+      workMode: input.workMode,
+      compensationLabel: cleanComp || deleteField(),
+      skills: cleanSkills.length > 0 ? cleanSkills : deleteField(),
+      description: clampStr(input.description, 2000),
+      applyUrl: cleanUrl || deleteField(),
+      status: 'pending',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function moderateHiringRoleRequestAdmin(
+  id: string,
+  patch: {
+    title?: string;
+    organization?: string;
+    roleType?: HiringRoleType;
+    workMode?: HiringRoleRequest['workMode'];
+    compensationLabel?: string;
+    payoutStatus?: HiringPayoutStatus;
+    skills?: string[];
+    description?: string;
+    applyUrl?: string;
+    status?: HiringRoleStatus;
+    featured?: boolean;
+    adminNote?: string;
+  }
+): Promise<void> {
+  const path = `hiring_role_requests/${id}`;
+  try {
+    const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (patch.title !== undefined) payload.title = clampStr(patch.title, 140);
+    if (patch.organization !== undefined) payload.organization = clampStr(patch.organization, 120);
+    if (patch.roleType !== undefined) payload.roleType = patch.roleType;
+    if (patch.workMode !== undefined) payload.workMode = patch.workMode;
+    if (patch.compensationLabel !== undefined) {
+      const cleanComp = clampStr(patch.compensationLabel, 80);
+      payload.compensationLabel = cleanComp || deleteField();
+    }
+    if (patch.payoutStatus !== undefined) payload.payoutStatus = patch.payoutStatus;
+    if (patch.skills !== undefined) {
+      const cleanSkills = patch.skills.map((s) => clampStr(s, 40)).filter(Boolean).slice(0, 12);
+      payload.skills = cleanSkills.length > 0 ? cleanSkills : deleteField();
+    }
+    if (patch.description !== undefined) payload.description = clampStr(patch.description, 2000);
+    if (patch.applyUrl !== undefined) {
+      const cleanUrl = sanitizeOptionalHttpUrl(patch.applyUrl);
+      payload.applyUrl = cleanUrl || deleteField();
+    }
+    if (patch.status !== undefined) payload.status = patch.status;
+    if (patch.featured !== undefined) payload.featured = Boolean(patch.featured);
+    if (patch.adminNote !== undefined) {
+      const cleanNote = clampStr(patch.adminNote, 400);
+      payload.adminNote = cleanNote || deleteField();
+    }
+    await updateDoc(doc(db, 'hiring_role_requests', id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteHiringRoleRequest(id: string): Promise<void> {
+  const path = `hiring_role_requests/${id}`;
+  try {
+    await deleteDoc(doc(db, 'hiring_role_requests', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 // ---- One-Click Admin Seed (<= 10 core items per batch, guarded by sentinel) ----
-export async function seedSampleDatabase(adminUid: string, adminName: string): Promise<void> {
+export async function seedSampleDatabase(adminUid: string, _adminName: string): Promise<void> {
   const path = 'site_settings/main';
   try {
     const batch = writeBatch(db);
-    SAMPLE_EVENTS.slice(0, 4).forEach((ev) => {
-      batch.set(doc(db, 'events', ev.id), {
-        title: ev.title,
-        category: ev.category,
-        status: ev.status,
-        date: ev.date,
-        time: ev.time,
-        venue: ev.venue,
-        description: ev.description,
-        bannerKey: ev.bannerKey || 'hackathon',
-        capacity: ev.capacity,
-        registeredCount: 0,
-        organizer: ev.organizer || 'NAVARAS',
-        featured: ev.featured,
-        createdBy: adminUid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    });
-
-    SAMPLE_PROJECTS.slice(0, 4).forEach((pr) => {
-      batch.set(doc(db, 'projects', pr.id), {
-        title: pr.title,
-        shortDescription: pr.shortDescription,
-        problemStatement: pr.problemStatement || '',
-        proposedSolution: pr.proposedSolution || '',
-        technologies: pr.technologies || [],
-        category: pr.category,
-        teamMembers: pr.teamMembers || [],
-        leaderName: pr.leaderName,
-        ownerId: adminUid,
-        githubUrl: pr.githubUrl || '',
-        demoUrl: pr.demoUrl || '',
-        thumbnailKey: pr.thumbnailKey || 'heroLab',
-        status: 'approved',
-        featured: pr.featured,
-        likesCount: 0,
-        commentsCount: 0,
-        ratingCount: 0,
-        innovationSum: 0,
-        feasibilitySum: 0,
-        designSum: 0,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    });
 
     SAMPLE_TEAM.slice(0, 6).forEach((tm) => {
       batch.set(doc(db, 'team', tm.id), {
@@ -1050,18 +1376,6 @@ export async function seedSampleDatabase(adminUid: string, adminName: string): P
         github: tm.github || '',
         initials: tm.initials || getInitials(tm.name),
         order: tm.order,
-        createdAt: serverTimestamp(),
-      });
-    });
-
-    SAMPLE_ANNOUNCEMENTS.forEach((an) => {
-      batch.set(doc(db, 'announcements', an.id), {
-        title: an.title,
-        content: an.content,
-        category: an.category,
-        authorName: adminName,
-        authorId: adminUid,
-        pinned: an.pinned,
         createdAt: serverTimestamp(),
       });
     });
@@ -1088,5 +1402,154 @@ export async function seedSampleDatabase(adminUid: string, adminName: string): P
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// ---- CMS Sections (Admin-Managed Content & Visibility Gates) ----
+export function sanitizeSectionKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 80);
+}
+
+/**
+ * Fetches only visible, non-removed CMS sections for signed-in students.
+ * Firestore security rules block unauthenticated reads and hidden/removed docs.
+ */
+export async function fetchVisibleCmsSectionsForStudent(): Promise<Record<string, CmsSectionConfig>> {
+  const path = 'cms_sections';
+  try {
+    const q = query(
+      collection(db, 'cms_sections'),
+      where('isVisible', '==', true),
+      where('isRemoved', '==', false)
+    );
+    const snap = await getDocs(q);
+    const map: Record<string, CmsSectionConfig> = {};
+    snap.docs.forEach((d) => {
+      const data = d.data();
+      // Strip internal admin/CMS metadata fields before returning to student view.
+      map[d.id] = {
+        sectionKey: d.id,
+        isVisible: Boolean(data.isVisible),
+        isRemoved: Boolean(data.isRemoved),
+        eyebrowText: typeof data.eyebrowText === 'string' ? data.eyebrowText : '',
+        headingText: typeof data.headingText === 'string' ? data.headingText : '',
+        descriptionText: typeof data.descriptionText === 'string' ? data.descriptionText : '',
+        primaryCtaLabel: typeof data.primaryCtaLabel === 'string' ? data.primaryCtaLabel : '',
+        secondaryCtaLabel: typeof data.secondaryCtaLabel === 'string' ? data.secondaryCtaLabel : '',
+        requireStudentLogin: Boolean(data.requireStudentLogin),
+      };
+    });
+    return map;
+  } catch (error) {
+    console.warn('Unable to load visible CMS sections:', error);
+    return {};
+  }
+}
+
+export async function fetchAllCmsSectionsForAdmin(): Promise<CmsSectionConfig[]> {
+  const path = 'cms_sections';
+  try {
+    const snap = await getDocs(collection(db, 'cms_sections'));
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          sectionKey: typeof data.sectionKey === 'string' ? data.sectionKey : d.id,
+          isVisible: Boolean(data.isVisible),
+          isRemoved: Boolean(data.isRemoved),
+          eyebrowText: typeof data.eyebrowText === 'string' ? data.eyebrowText : '',
+          headingText: typeof data.headingText === 'string' ? data.headingText : '',
+          descriptionText: typeof data.descriptionText === 'string' ? data.descriptionText : '',
+          primaryCtaLabel: typeof data.primaryCtaLabel === 'string' ? data.primaryCtaLabel : '',
+          secondaryCtaLabel: typeof data.secondaryCtaLabel === 'string' ? data.secondaryCtaLabel : '',
+          requireStudentLogin: Boolean(data.requireStudentLogin),
+          updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
+          updatedAt: data.updatedAt,
+        } satisfies CmsSectionConfig;
+      })
+      .sort((a, b) => a.sectionKey.localeCompare(b.sectionKey));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+    return [];
+  }
+}
+
+export async function upsertCmsSection(
+  section: Omit<CmsSectionConfig, 'updatedAt' | 'updatedBy'>,
+  adminUid: string
+): Promise<void> {
+  const key = sanitizeSectionKey(section.sectionKey);
+  if (key.length < 2) {
+    throw new Error('Section key must be at least 2 characters (letters, numbers, _, -).');
+  }
+  const path = `cms_sections/${key}`;
+  try {
+    await setDoc(doc(db, 'cms_sections', key), {
+      sectionKey: key,
+      isVisible: Boolean(section.isVisible),
+      isRemoved: Boolean(section.isRemoved),
+      eyebrowText: clampStr(section.eyebrowText || '', 120),
+      headingText: clampStr(section.headingText || '', 200),
+      descriptionText: clampStr(section.descriptionText || '', 1200),
+      primaryCtaLabel: clampStr(section.primaryCtaLabel || '', 80),
+      secondaryCtaLabel: clampStr(section.secondaryCtaLabel || '', 80),
+      requireStudentLogin: Boolean(section.requireStudentLogin),
+      updatedBy: adminUid,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function setCmsSectionVisibility(
+  sectionKey: string,
+  isVisible: boolean,
+  adminUid: string
+): Promise<void> {
+  const key = sanitizeSectionKey(sectionKey);
+  const path = `cms_sections/${key}`;
+  try {
+    await updateDoc(doc(db, 'cms_sections', key), {
+      isVisible: Boolean(isVisible),
+      isRemoved: false,
+      updatedBy: adminUid,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function softRemoveCmsSection(
+  sectionKey: string,
+  adminUid: string
+): Promise<void> {
+  const key = sanitizeSectionKey(sectionKey);
+  const path = `cms_sections/${key}`;
+  try {
+    await updateDoc(doc(db, 'cms_sections', key), {
+      isVisible: false,
+      isRemoved: true,
+      updatedBy: adminUid,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCmsSectionPermanently(sectionKey: string): Promise<void> {
+  const key = sanitizeSectionKey(sectionKey);
+  const path = `cms_sections/${key}`;
+  try {
+    await deleteDoc(doc(db, 'cms_sections', key));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

@@ -25,12 +25,53 @@ export interface PlatformUserDTO {
 
 export interface MyRbacInfo {
   uid: string;
+  memberId?: string;
+  memberIdStatus?: 'pending' | 'issued' | 'approved' | 'revoked';
   roleKey: NavarasRoleKey;
   roleLabel: string;
   accountStatus: 'active' | 'suspended';
   verified: boolean;
   permissions: NavarasPermission[];
   hierarchyLevel: number;
+}
+
+export interface MemberIdFormatDTO {
+  prefix: string;
+  year: number;
+  suffixLength: number;
+  mask: string;
+}
+
+export interface MemberIdConfigDTO extends MemberIdFormatDTO {
+  autoIssueOnSignup: boolean;
+  lockManualOverrides: boolean;
+  updatedAt?: string;
+}
+
+export interface MemberIdRegistryItemDTO {
+  uid: string;
+  displayName: string;
+  email: string;
+  branch: string;
+  yearOfStudy: string;
+  roleKey: string;
+  verified: boolean;
+  memberId: string;
+  memberIdStatus: 'pending' | 'issued' | 'approved' | 'revoked';
+  memberIdLocked: boolean;
+  createdAt: string;
+}
+
+export interface MemberIdAuditEventDTO {
+  id: number;
+  targetUid: string;
+  previousMemberId: string;
+  newMemberId: string;
+  action: string;
+  reason: string;
+  actorUid: string;
+  actorEmail: string;
+  createdAt: string;
 }
 
 export interface BackendAuditLogDTO {
@@ -188,6 +229,81 @@ export async function syncBatchUsersToPostgres(
   });
   const data = await readJson<{ users: PlatformUserDTO[] }>(res);
   return data.users;
+}
+
+export async function fetchPublicMemberIdFormat(): Promise<MemberIdFormatDTO> {
+  const res = await fetch(resolveApiUrl('/api/member-ids/format'));
+  const data = await readJson<{ format: MemberIdFormatDTO }>(res);
+  return data.format;
+}
+
+export async function fetchAdminMemberIdDashboard(): Promise<{
+  config: MemberIdConfigDTO;
+  members: MemberIdRegistryItemDTO[];
+  events: MemberIdAuditEventDTO[];
+}> {
+  const res = await authFetch('/api/admin/member-ids');
+  return readJson(res);
+}
+
+export async function updateAdminMemberIdConfig(
+  patch: Partial<Pick<MemberIdConfigDTO, 'prefix' | 'year' | 'suffixLength' | 'autoIssueOnSignup' | 'lockManualOverrides'>>
+): Promise<MemberIdConfigDTO> {
+  const res = await authFetch('/api/admin/member-ids/config', {
+    method: 'PUT',
+    body: JSON.stringify(patch),
+  });
+  const data = await readJson<{ config: MemberIdConfigDTO }>(res);
+  return data.config;
+}
+
+export async function issueMemberIdApi(uid: string, reason?: string): Promise<MemberIdRegistryItemDTO> {
+  const res = await authFetch(`/api/admin/member-ids/${encodeURIComponent(uid)}/issue`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+  const data = await readJson<{ member: MemberIdRegistryItemDTO }>(res);
+  return data.member;
+}
+
+export async function approveMemberIdApi(uid: string, reason?: string): Promise<MemberIdRegistryItemDTO> {
+  const res = await authFetch(`/api/admin/member-ids/${encodeURIComponent(uid)}/approve`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+  const data = await readJson<{ member: MemberIdRegistryItemDTO }>(res);
+  return data.member;
+}
+
+export async function revokeMemberIdApi(uid: string, reason?: string): Promise<MemberIdRegistryItemDTO> {
+  const res = await authFetch(`/api/admin/member-ids/${encodeURIComponent(uid)}/revoke`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+  const data = await readJson<{ member: MemberIdRegistryItemDTO }>(res);
+  return data.member;
+}
+
+export async function reassignMemberIdApi(
+  uid: string,
+  customMemberId: string,
+  reason?: string
+): Promise<MemberIdRegistryItemDTO> {
+  const res = await authFetch(`/api/admin/member-ids/${encodeURIComponent(uid)}/reassign`, {
+    method: 'POST',
+    body: JSON.stringify({ customMemberId, reason }),
+  });
+  const data = await readJson<{ member: MemberIdRegistryItemDTO }>(res);
+  return data.member;
+}
+
+export async function setMemberIdLockApi(uid: string, locked: boolean): Promise<MemberIdRegistryItemDTO> {
+  const res = await authFetch(`/api/admin/member-ids/${encodeURIComponent(uid)}/lock`, {
+    method: 'PATCH',
+    body: JSON.stringify({ locked }),
+  });
+  const data = await readJson<{ member: MemberIdRegistryItemDTO }>(res);
+  return data.member;
 }
 
 export async function assignUserRoleApi(uid: string, roleKey: NavarasRoleKey): Promise<PlatformUserDTO> {

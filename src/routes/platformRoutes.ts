@@ -207,7 +207,6 @@ platformRouter.put('/platform/me/profile', requireAuth, async (req: AuthRequest,
     if (body.branch !== undefined) patch.branch = sanitizeText(body.branch, 120);
     if (body.yearOfStudy !== undefined) patch.yearOfStudy = sanitizeText(body.yearOfStudy, 40);
     if (body.semester !== undefined) patch.semester = sanitizeText(body.semester, 40);
-    if (body.memberId !== undefined) patch.memberId = sanitizeText(body.memberId, 40);
     if (body.collegeId !== undefined) patch.collegeId = collegeId;
     if (collegeName || body.collegeName === '') patch.collegeName = collegeName;
     if (body.state !== undefined) patch.state = sanitizeText(body.state, 80);
@@ -217,8 +216,6 @@ platformRouter.put('/platform/me/profile', requireAuth, async (req: AuthRequest,
     if (body.bio !== undefined) patch.bio = sanitizeText(body.bio, 800);
     if (body.skills !== undefined) patch.skillsJson = JSON.stringify(sanitizeStringArray(body.skills, 20, 40));
     if (body.linkedinUrl !== undefined) patch.linkedinUrl = sanitizeExternalUrl(body.linkedinUrl);
-    if (body.githubUrl !== undefined) patch.githubUrl = sanitizeExternalUrl(body.githubUrl);
-    if (body.portfolioUrl !== undefined) patch.portfolioUrl = sanitizeExternalUrl(body.portfolioUrl);
 
     const [updated] = await db
       .update(platformUsers)

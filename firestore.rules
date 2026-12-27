@@ -66,7 +66,7 @@ service cloud.firestore {
           'uid', 'displayName', 'memberId', 'college', 'department', 'branch',
           'courseName', 'yearOfStudy', 'currentSemester', 'graduationYear',
           'photoDataUrl', 'verified', 'verifiedAt',
-          'bio', 'skills', 'interests', 'github', 'linkedin', 'portfolio',
+          'bio', 'skills', 'interests', 'linkedin',
           'initials', 'avatarColor', 'xpTotal', 'completedTasksCount', 'answersCount',
           'isPublic', 'role', 'createdAt', 'updatedAt'
         ])
@@ -86,9 +86,7 @@ service cloud.firestore {
         && isOptString(data, 'bio', 600)
         && isOptStringList(data, 'skills', 15)
         && isOptStringList(data, 'interests', 15)
-        && isOptString(data, 'github', 240)
         && isOptString(data, 'linkedin', 240)
-        && isOptString(data, 'portfolio', 240)
         && isOptString(data, 'initials', 4)
         && isOptString(data, 'avatarColor', 24)
         && (!('xpTotal' in data) || (data.xpTotal is int && data.xpTotal >= 0 && data.xpTotal <= 1000000))
@@ -135,8 +133,9 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'title', 'category', 'status', 'date', 'time', 'venue',
-          'description', 'bannerKey', 'capacity', 'registeredCount',
-          'organizer', 'featured', 'createdBy', 'createdAt', 'updatedAt'
+          'description', 'bannerKey', 'imageUrl', 'displayOrder', 'published',
+          'capacity', 'registeredCount', 'organizer', 'featured',
+          'createdBy', 'createdAt', 'updatedAt'
         ])
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
         && data.category in [
@@ -149,6 +148,17 @@ service cloud.firestore {
         && data.venue is string && data.venue.size() >= 1 && data.venue.size() <= 160
         && data.description is string && data.description.size() >= 10 && data.description.size() <= 2500
         && isOptString(data, 'bannerKey', 80)
+        && (!('imageUrl' in data) || (
+          data.imageUrl is string
+          && data.imageUrl.size() <= 45000
+          && (
+            data.imageUrl == ''
+            || data.imageUrl.matches('^https://\\S+$')
+            || data.imageUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+          )
+        ))
+        && (!('displayOrder' in data) || (data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 10000))
+        && (!('published' in data) || data.published is bool)
         && data.capacity is int && data.capacity >= 1 && data.capacity <= 10000
         && data.registeredCount is int && data.registeredCount >= 0 && data.registeredCount <= 10000
         && isOptString(data, 'organizer', 120)
@@ -178,9 +188,9 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'title', 'shortDescription', 'problemStatement', 'proposedSolution',
           'technologies', 'category', 'teamMembers', 'leaderName', 'ownerId',
-          'githubUrl', 'demoUrl', 'thumbnailKey', 'status', 'featured',
-          'likesCount', 'commentsCount', 'ratingCount', 'innovationSum',
-          'feasibilitySum', 'designSum', 'createdAt', 'updatedAt'
+          'githubUrl', 'demoUrl', 'thumbnailKey', 'imageUrl', 'displayOrder',
+          'status', 'featured', 'likesCount', 'commentsCount', 'ratingCount',
+          'innovationSum', 'feasibilitySum', 'designSum', 'createdAt', 'updatedAt'
         ])
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
         && data.shortDescription is string && data.shortDescription.size() >= 10 && data.shortDescription.size() <= 360
@@ -194,7 +204,17 @@ service cloud.firestore {
         && isOptString(data, 'githubUrl', 300)
         && isOptString(data, 'demoUrl', 300)
         && isOptString(data, 'thumbnailKey', 80)
-        && data.status in ['pending', 'approved', 'rejected']
+        && (!('imageUrl' in data) || (
+          data.imageUrl is string
+          && data.imageUrl.size() <= 45000
+          && (
+            data.imageUrl == ''
+            || data.imageUrl.matches('^https://\\S+$')
+            || data.imageUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+          )
+        ))
+        && (!('displayOrder' in data) || (data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 10000))
+        && data.status in ['draft', 'pending', 'approved', 'rejected']
         && data.featured is bool
         && data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 100000
         && data.commentsCount is int && data.commentsCount >= 0 && data.commentsCount <= 100000
@@ -355,8 +375,8 @@ service cloud.firestore {
       return data.keys().hasAll(['updatedAt', 'updatedBy'])
         && data.keys().hasOnly([
           'totalMembers', 'innovativeProjects', 'eventsOrganized', 'studentCollaborations',
-          'officialEmail', 'campusAddress', 'tagline', 'introVideoUrl',
-          'githubUrl', 'linkedinUrl', 'instagramUrl', 'youtubeUrl',
+          'officialEmail', 'campusAddress', 'tagline', 'footerDescription', 'introVideoUrl',
+          'githubUrl', 'xUrl', 'discordUrl', 'linkedinUrl', 'instagramUrl', 'youtubeUrl',
           'seeded', 'updatedAt', 'updatedBy'
         ])
         && (!('totalMembers' in data) || (data.totalMembers is int && data.totalMembers >= 0 && data.totalMembers <= 1000000))
@@ -366,8 +386,11 @@ service cloud.firestore {
         && isOptString(data, 'officialEmail', 200)
         && isOptString(data, 'campusAddress', 300)
         && isOptString(data, 'tagline', 160)
+        && isOptString(data, 'footerDescription', 360)
         && isOptString(data, 'introVideoUrl', 300)
         && isOptString(data, 'githubUrl', 300)
+        && isOptString(data, 'xUrl', 300)
+        && isOptString(data, 'discordUrl', 300)
         && isOptString(data, 'linkedinUrl', 300)
         && isOptString(data, 'instagramUrl', 300)
         && isOptString(data, 'youtubeUrl', 300)
@@ -543,7 +566,7 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'displayName', 'memberId', 'college', 'department', 'branch',
+            'displayName', 'college', 'department', 'branch',
             'courseName', 'yearOfStudy', 'currentSemester', 'graduationYear',
             'photoDataUrl', 'bio', 'skills', 'interests', 'github', 'linkedin', 'portfolio',
             'initials', 'avatarColor', 'xpTotal', 'completedTasksCount', 'answersCount',
@@ -613,10 +636,18 @@ service cloud.firestore {
       allow delete: if isValidId(uid) && isAdmin();
     }
 
-    // ---- Events ----
+    // ---- Events (Student Login Required; Drafts Admin-Only) ----
     match /events/{eventId} {
-      allow get: if isValidId(eventId);
-      allow list: if existing().status in ['upcoming', 'ongoing', 'past'];
+      allow get: if isValidId(eventId) && (
+        isAdmin()
+        || (isSignedIn() && existing().published == true)
+      );
+      allow list: if isAdmin()
+        || (
+          isSignedIn()
+          && existing().published == true
+          && existing().status in ['upcoming', 'ongoing', 'past']
+        );
       allow create: if isValidId(eventId) && isAdmin() && isValidEvent(incoming())
         && incoming().createdBy == request.auth.uid
         && incoming().createdAt == request.time
@@ -627,7 +658,8 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
         ) || (
-          incoming().createdAt == existing().createdAt
+          existing().published == true
+          && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['registeredCount', 'updatedAt'])
           && (
@@ -674,7 +706,11 @@ service cloud.firestore {
         || (isSignedIn() && existing().ownerId == request.auth.uid);
       allow create: if isValidId(projectId) && isVerified() && isValidProject(incoming())
         && incoming().ownerId == request.auth.uid
-        && (isAdmin() || (incoming().status == 'pending' && incoming().featured == false))
+        && (isAdmin() || (
+          incoming().status == 'pending'
+          && incoming().featured == false
+          && (!('displayOrder' in incoming()) || incoming().displayOrder == 0)
+        ))
         && incoming().likesCount == 0
         && incoming().commentsCount == 0
         && incoming().createdAt == request.time
@@ -697,7 +733,7 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'title', 'shortDescription', 'problemStatement', 'proposedSolution',
             'technologies', 'category', 'teamMembers', 'leaderName',
-            'githubUrl', 'demoUrl', 'thumbnailKey', 'updatedAt'
+            'githubUrl', 'demoUrl', 'thumbnailKey', 'imageUrl', 'updatedAt'
           ])
         ) || (
           existing().status == 'approved'
@@ -835,10 +871,10 @@ service cloud.firestore {
       allow delete: if isValidId(memberId) && isAdmin();
     }
 
-    // ---- Announcements ----
+    // ---- Announcements (Signed-In Community Access) ----
     match /announcements/{announcementId} {
-      allow get: if isValidId(announcementId);
-      allow list: if existing().title is string;
+      allow get: if isValidId(announcementId) && isSignedIn();
+      allow list: if isSignedIn() && existing().title is string;
       allow create: if isValidId(announcementId) && isAdmin() && isValidAnnouncement(incoming())
         && incoming().authorId == request.auth.uid
         && incoming().createdAt == request.time;
@@ -849,10 +885,10 @@ service cloud.firestore {
       allow delete: if isValidId(announcementId) && isAdmin();
     }
 
-    // ---- Community Discussions ----
+    // ---- Community Discussions (Signed-In Access) ----
     match /discussions/{postId} {
-      allow get: if isValidId(postId);
-      allow list: if existing().title is string;
+      allow get: if isValidId(postId) && isSignedIn();
+      allow list: if isSignedIn() && existing().title is string;
       allow create: if isValidId(postId) && isVerified() && isValidDiscussionPost(incoming())
         && incoming().authorId == request.auth.uid
         && incoming().repliesCount == 0
@@ -967,8 +1003,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'totalMembers', 'innovativeProjects', 'eventsOrganized', 'studentCollaborations',
-          'officialEmail', 'campusAddress', 'tagline', 'introVideoUrl',
-          'githubUrl', 'linkedinUrl', 'instagramUrl', 'youtubeUrl',
+          'officialEmail', 'campusAddress', 'tagline', 'footerDescription', 'introVideoUrl',
+          'githubUrl', 'xUrl', 'discordUrl', 'linkedinUrl', 'instagramUrl', 'youtubeUrl',
           'seeded', 'updatedAt', 'updatedBy'
         ]);
       allow delete: if isValidId(settingId) && isAdmin();
@@ -1253,7 +1289,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'certId', 'snapshotId', 'studentUid', 'studentName', 'memberId',
           'branch', 'college', 'rank', 'rankTitle', 'points', 'periodType',
-          'periodLabel', 'issuedDateLabel', 'issuedByUid', 'issuedByName',
+          'periodLabel', 'campaign', 'issuedDateLabel', 'issuedByUid', 'issuedByName',
           'status', 'revokedReason', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.certId)
@@ -1268,6 +1304,7 @@ service cloud.firestore {
         && data.points is int && data.points >= 0 && data.points <= 1000000
         && data.periodType in ['monthly', 'semester', 'annual', 'overall']
         && data.periodLabel is string && data.periodLabel.size() >= 2 && data.periodLabel.size() <= 80
+        && isOptString(data, 'campaign', 60)
         && data.issuedDateLabel is string && data.issuedDateLabel.size() >= 2 && data.issuedDateLabel.size() <= 40
         && isValidId(data.issuedByUid)
         && data.issuedByName is string && data.issuedByName.size() >= 1 && data.issuedByName.size() <= 100
@@ -1326,8 +1363,8 @@ service cloud.firestore {
           'avatarDataUrl', 'achievement', 'initials',
           'collegeName', 'designation', 'category', 'about',
           'skills', 'projects', 'awards', 'linkedUserUid',
-          'memberStatus', 'verified', 'githubUrl', 'linkedinUrl',
-          'portfolioUrl', 'instagramUrl',
+          'memberStatus', 'verified', 'linkedinUrl',
+          'instagramUrl',
           'published', 'featured', 'displayOrder', 'createdByUid',
           'createdAt', 'updatedAt'
         ])
@@ -1348,9 +1385,7 @@ service cloud.firestore {
         && (!('linkedUserUid' in data) || isValidId(data.linkedUserUid))
         && isOptString(data, 'memberStatus', 60)
         && (!('verified' in data) || data.verified is bool)
-        && isOptString(data, 'githubUrl', 240)
         && isOptString(data, 'linkedinUrl', 240)
-        && isOptString(data, 'portfolioUrl', 240)
         && isOptString(data, 'instagramUrl', 240)
         && data.published is bool
         && data.featured is bool
@@ -1364,12 +1399,62 @@ service cloud.firestore {
       return data.keys().hasAll(['action', 'entityType', 'entityId', 'summary', 'actorUid', 'actorName', 'createdAt'])
         && data.keys().hasOnly(['action', 'entityType', 'entityId', 'summary', 'actorUid', 'actorName', 'createdAt'])
         && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
-        && data.entityType in ['user', 'branch', 'idea', 'certificate', 'xp', 'story', 'snapshot', 'system']
+        && data.entityType in ['user', 'branch', 'idea', 'certificate', 'xp', 'story', 'snapshot', 'community_group', 'hiring_request', 'project', 'event', 'system']
         && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
         && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400
         && isValidId(data.actorUid)
         && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100
         && data.createdAt is timestamp;
+    }
+
+    function isValidCommunityGroup(data) {
+      return data.keys().hasAll([
+          'name', 'cadence', 'focus', 'memberCount', 'active', 'displayOrder',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'cadence', 'focus', 'memberCount', 'active', 'displayOrder',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.cadence is string && data.cadence.size() >= 2 && data.cadence.size() <= 80
+        && data.focus is string && data.focus.size() >= 5 && data.focus.size() <= 400
+        && data.memberCount is int && data.memberCount >= 0 && data.memberCount <= 100000
+        && data.active is bool
+        && data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 10000
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHiringRoleRequest(data) {
+      return data.keys().hasAll([
+          'title', 'organization', 'roleType', 'workMode', 'payoutStatus',
+          'description', 'submittedByUid', 'submittedByName', 'status',
+          'featured', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'organization', 'roleType', 'workMode', 'compensationLabel',
+          'payoutStatus', 'skills', 'description', 'applyUrl',
+          'submittedByUid', 'submittedByName', 'status', 'featured',
+          'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.organization is string && data.organization.size() >= 2 && data.organization.size() <= 120
+        && data.roleType in ['internship', 'live_project', 'paid_task', 'fellowship', 'full_time']
+        && data.workMode in ['Remote', 'On-Campus', 'Hybrid']
+        && isOptString(data, 'compensationLabel', 80)
+        && data.payoutStatus in ['unverified', 'approved_budget', 'milestone_based', 'completed']
+        && isOptStringList(data, 'skills', 12)
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 2000
+        && isOptString(data, 'applyUrl', 300)
+        && isValidId(data.submittedByUid)
+        && data.submittedByName is string && data.submittedByName.size() >= 1 && data.submittedByName.size() <= 100
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.featured is bool
+        && isOptString(data, 'adminNote', 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     // ---- Enrollment Registry (Duplicate Prevention) ----
@@ -1584,6 +1669,109 @@ service cloud.firestore {
       allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming())
         && incoming().actorUid == request.auth.uid
         && incoming().createdAt == request.time;
+    }
+
+    // ---- Admin-Managed Community Interest Groups (Login Required) ----
+    match /community_groups/{groupId} {
+      allow get: if isValidId(groupId) && (isAdmin() || (isSignedIn() && existing().active == true));
+      allow list: if isAdmin() || (isSignedIn() && existing().active == true);
+      allow create: if isValidId(groupId) && isAdmin() && isValidCommunityGroup(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(groupId) && isAdmin() && isValidCommunityGroup(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(groupId) && isAdmin();
+    }
+
+    // ---- Hiring Partner Role Requests (Pending Until Admin Approval) ----
+    match /hiring_role_requests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        isAdmin()
+        || (isSignedIn() && (existing().status == 'approved' || existing().submittedByUid == request.auth.uid))
+      );
+      allow list: if isAdmin()
+        || (isSignedIn() && (existing().status == 'approved' || existing().submittedByUid == request.auth.uid));
+      allow create: if isValidId(requestId) && isVerified() && isValidHiringRoleRequest(incoming())
+        && incoming().submittedByUid == request.auth.uid
+        && (isAdmin() || (
+          incoming().status == 'pending'
+          && incoming().featured == false
+          && incoming().payoutStatus == 'unverified'
+        ))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId) && isVerified() && isValidHiringRoleRequest(incoming()) && (
+        (
+          isAdmin()
+          && incoming().submittedByUid == existing().submittedByUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+        ) || (
+          existing().submittedByUid == request.auth.uid
+          && existing().status in ['pending', 'rejected']
+          && incoming().submittedByUid == existing().submittedByUid
+          && incoming().status == 'pending'
+          && incoming().featured == existing().featured
+          && incoming().payoutStatus == existing().payoutStatus
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'organization', 'roleType', 'workMode', 'compensationLabel',
+            'skills', 'description', 'applyUrl', 'status', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(requestId) && isVerified() && (
+        isAdmin() || (existing().submittedByUid == request.auth.uid && existing().status != 'approved')
+      );
+    }
+
+    // ---- CMS Sections (Admin-Managed Content & Visibility Gates) ----
+    function isValidCmsSection(data, sectionKey) {
+      return data.keys().hasAll([
+          'sectionKey', 'isVisible', 'isRemoved', 'requireStudentLogin', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sectionKey', 'isVisible', 'isRemoved',
+          'eyebrowText', 'headingText', 'descriptionText',
+          'primaryCtaLabel', 'secondaryCtaLabel',
+          'requireStudentLogin', 'updatedBy', 'updatedAt'
+        ])
+        && data.sectionKey is string && data.sectionKey == sectionKey
+        && data.sectionKey.size() >= 2 && data.sectionKey.size() <= 80
+        && data.isVisible is bool
+        && data.isRemoved is bool
+        && isOptString(data, 'eyebrowText', 120)
+        && isOptString(data, 'headingText', 200)
+        && isOptString(data, 'descriptionText', 1200)
+        && isOptString(data, 'primaryCtaLabel', 80)
+        && isOptString(data, 'secondaryCtaLabel', 80)
+        && data.requireStudentLogin is bool
+        && data.updatedBy is string && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    match /cms_sections/{sectionKey} {
+      allow get: if isValidId(sectionKey) && (
+        isAdmin()
+        || (isSignedIn() && existing().isVisible == true && existing().isRemoved == false)
+        || (!isSignedIn() && existing().isVisible == true && existing().isRemoved == false && existing().requireStudentLogin == false)
+      );
+      allow list: if isAdmin()
+        || (isSignedIn() && existing().isVisible == true && existing().isRemoved == false);
+      allow create: if isValidId(sectionKey) && isAdmin()
+        && isValidCmsSection(incoming(), sectionKey)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sectionKey) && isAdmin()
+        && isValidCmsSection(incoming(), sectionKey)
+        && incoming().sectionKey == existing().sectionKey
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(sectionKey) && isAdmin();
     }
   }
 }

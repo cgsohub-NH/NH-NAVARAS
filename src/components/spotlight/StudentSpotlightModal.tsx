@@ -5,8 +5,6 @@ import {
   Award,
   ExternalLink,
   Flame,
-  Github,
-  Globe,
   Instagram,
   Linkedin,
   Quote,
@@ -96,11 +94,9 @@ export function StudentSpotlightModal({
   })();
 
   const hasPhoto = Boolean(story?.avatarDataUrl && !imgFailed);
-  const githubUrl = toSafeHttpUrl(story?.githubUrl);
   const linkedinUrl = toSafeHttpUrl(story?.linkedinUrl);
-  const portfolioUrl = toSafeHttpUrl(story?.portfolioUrl);
   const instagramUrl = toSafeHttpUrl(story?.instagramUrl);
-  const hasSocials = Boolean(githubUrl || linkedinUrl || portfolioUrl || instagramUrl);
+  const hasSocials = Boolean(linkedinUrl || instagramUrl);
 
   const awardsList = [
     ...(story?.awards || []),
@@ -258,17 +254,6 @@ export function StudentSpotlightModal({
                     transition={{ delay: 0.26, duration: 0.3 }}
                     className="mt-6 pt-5 border-t border-white/10 w-full flex flex-wrap items-center justify-center gap-2.5"
                   >
-                    {githubUrl && (
-                      <a
-                        href={githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 hover:border-cyan-400/60 hover:text-cyan-200 px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors"
-                      >
-                        <Github className="w-3.5 h-3.5" />
-                        GitHub
-                      </a>
-                    )}
                     {linkedinUrl && (
                       <a
                         href={linkedinUrl}
@@ -278,17 +263,6 @@ export function StudentSpotlightModal({
                       >
                         <Linkedin className="w-3.5 h-3.5" />
                         LinkedIn
-                      </a>
-                    )}
-                    {portfolioUrl && (
-                      <a
-                        href={portfolioUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 hover:border-amber-300/60 hover:text-amber-200 px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors"
-                      >
-                        <Globe className="w-3.5 h-3.5" />
-                        Portfolio
                       </a>
                     )}
                     {instagramUrl && (

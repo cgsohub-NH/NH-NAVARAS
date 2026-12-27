@@ -30,7 +30,7 @@ export function formatFriendlyAuthError(error: unknown): string {
     case 'auth/weak-password':
       return 'Password should be at least 6 characters long.';
     case 'auth/operation-not-allowed':
-      return 'Email/Password sign-in is not enabled in the Firebase console yet. Please use Google Sign-In or enable Email/Password under Firebase Console → Authentication → Sign-in method.';
+      return 'Email/Password sign-in is currently unavailable. Please continue with Google instead.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a moment and try again.';
     case 'auth/invalid-email':
@@ -54,3 +54,17 @@ export function formatTimestamp(value: unknown): string {
   if (typeof value === 'string') return value;
   return 'Recently';
 }
+
+export const MAX_PROJECT_IMAGE_URL_LEN = 45000;
+
+export function sanitizeProjectImageUrl(raw?: string): string {
+  const val = (raw || '').trim();
+  if (!val) return '';
+  if (val.length > MAX_PROJECT_IMAGE_URL_LEN) {
+    throw new Error('Image data exceeds the allowed size limit. Please upload a smaller image or use an HTTPS URL.');
+  }
+  if (/^https:\/\/\S+$/i.test(val)) return val;
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val)) return val;
+  throw new Error('Project image must be a valid https:// URL or an uploaded PNG, JPG, or WebP image.');
+}
+

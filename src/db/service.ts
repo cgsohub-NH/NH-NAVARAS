@@ -114,7 +114,8 @@ export async function upsertPlatformUser(input: {
           uid: input.uid,
           email: input.email.trim().toLowerCase(),
           displayName: (input.displayName || input.email.split('@')[0] || 'NAVARAS Member').slice(0, 120),
-          memberId: (input.memberId || '').slice(0, 40),
+          memberId: '',
+          memberIdStatus: 'pending',
           branch: (input.branch || '').slice(0, 120),
           yearOfStudy: (input.yearOfStudy || '').slice(0, 40),
           semester: (input.semester || '').slice(0, 40),
@@ -140,7 +141,6 @@ export async function upsertPlatformUser(input: {
       updatedAt: new Date(),
     };
     if (input.displayName) patch.displayName = input.displayName.slice(0, 120);
-    if (input.memberId) patch.memberId = input.memberId.slice(0, 40);
     if (input.branch) patch.branch = input.branch.slice(0, 120);
     if (input.yearOfStudy) patch.yearOfStudy = input.yearOfStudy.slice(0, 40);
     if (input.semester) patch.semester = input.semester.slice(0, 40);
@@ -263,9 +263,17 @@ export async function getGlobalAppearance(): Promise<AppearanceConfigDTO> {
       backgroundColor: row.backgroundColor,
       headingFont: row.headingFont,
       bodyFont: row.bodyFont,
-      logoUrl: row.logoUrl,
-      faviconUrl: row.faviconUrl,
+      logoUrl: row.logoUrl && row.logoUrl.trim() ? row.logoUrl : '/navaras-logo.png',
+      faviconUrl:
+        row.faviconUrl && row.faviconUrl.trim() && row.faviconUrl !== '/favicon.svg'
+          ? row.faviconUrl
+          : '/favicon.png',
       heroBackground: row.heroBackground as AppearanceConfigDTO['heroBackground'],
+      visualVariant: (['aurora-mesh-glass', 'bento-spotlight', 'editorial-grid', 'telemetry-accent'].includes(
+        row.visualVariant || ''
+      )
+        ? row.visualVariant
+        : 'aurora-mesh-glass') as AppearanceConfigDTO['visualVariant'],
       showTricolorAnimation: row.showTricolorAnimation,
       animationIntensity: row.animationIntensity as AppearanceConfigDTO['animationIntensity'],
       defaultTheme: row.defaultTheme as AppearanceConfigDTO['defaultTheme'],
@@ -302,6 +310,11 @@ export async function saveGlobalAppearance(
       heroBackground: ['tricolor-wave', 'midnight-grid', 'aurora-navy'].includes(patch.heroBackground || '')
         ? (patch.heroBackground as AppearanceConfigDTO['heroBackground'])
         : current.heroBackground,
+      visualVariant: ['aurora-mesh-glass', 'bento-spotlight', 'editorial-grid', 'telemetry-accent'].includes(
+        patch.visualVariant || ''
+      )
+        ? (patch.visualVariant as AppearanceConfigDTO['visualVariant'])
+        : current.visualVariant,
       showTricolorAnimation:
         typeof patch.showTricolorAnimation === 'boolean'
           ? patch.showTricolorAnimation

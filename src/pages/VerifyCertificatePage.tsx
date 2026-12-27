@@ -3,8 +3,6 @@ import { ArrowLeft, CheckCircle2, Download, ShieldAlert, XCircle } from 'lucide-
 import { fetchCertificateById } from '../lib/navarasService';
 import { verifyPublicCertificate, type VerifiedCertificateDTO } from '../lib/platformClient';
 import { downloadCertificatePdf, generateCertificateQrDataUrl } from '../lib/certificatePdf';
-import { AshokaChakraMotif } from '../components/AshokaChakraMotif';
-import { TricolorDivider } from '../components/TricolorDivider';
 import type { CertificateItem } from '../types';
 
 export function VerifyCertificatePage({
@@ -49,15 +47,9 @@ export function VerifyCertificatePage({
         Back to Certificates
       </button>
 
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] overflow-hidden shadow-lg">
-        <TricolorDivider className="h-1.5" />
+      <div className="rounded-2xl border border-slate-800 bg-[#0C1224] overflow-hidden shadow-lg">
+        <div className="h-1 bg-gradient-to-r from-[#FF9933] via-[#8B5CF6] to-[#06B6D4]" />
         <div className="p-8 sm:p-10 relative">
-          <AshokaChakraMotif
-            size={200}
-            opacity={0.05}
-            color="#000080"
-            className="absolute right-6 bottom-6"
-          />
 
           <div className="relative">
             <p className="text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-1">

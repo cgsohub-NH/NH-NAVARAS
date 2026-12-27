@@ -25,8 +25,6 @@ export interface PlatformProfileDTO {
   bio: string;
   skills: string[];
   linkedinUrl: string;
-  githubUrl: string;
-  portfolioUrl: string;
   consentPrivacyAccepted: boolean;
   consentAcceptedAt: string | null;
   consentPublicProfile: boolean;
@@ -271,8 +269,6 @@ export async function updateMyPlatformProfile(
     bio: string;
     skills: string[];
     linkedinUrl: string;
-    githubUrl: string;
-    portfolioUrl: string;
   }>
 ): Promise<PlatformProfileDTO> {
   const res = await authFetch('/api/platform/me/profile', {

@@ -12,6 +12,7 @@ export type NavarasRoleKey =
   | 'hr_admin'
   | 'project_manager'
   | 'finance_admin'
+  | 'hiring_partner'
   | 'student_innovator'
   | 'general_student';
 
@@ -60,7 +61,8 @@ export type NavarasPermission =
   | 'manage_internal_team'
   | 'assign_internal_work'
   | 'manage_workforce_payroll'
-  | 'approve_workforce_payments';
+  | 'approve_workforce_payments'
+  | 'submit_hiring_requests';
 
 export const ALL_PERMISSIONS: { key: NavarasPermission; label: string; group: string }[] = [
   { key: 'full_access', label: 'Full Platform Access', group: 'System' },
@@ -108,6 +110,7 @@ export const ALL_PERMISSIONS: { key: NavarasPermission; label: string; group: st
   { key: 'assign_internal_work', label: 'Assign Work & Review Submissions', group: 'Talent & Workforce' },
   { key: 'manage_workforce_payroll', label: 'Manage Payroll & Agreements', group: 'Team Payroll' },
   { key: 'approve_workforce_payments', label: 'Approve & Record Payments', group: 'Team Payroll' },
+  { key: 'submit_hiring_requests', label: 'Submit Hiring Role Requests', group: 'Talent & Workforce' },
 ];
 
 export interface RoleDefinitionDTO {
@@ -403,6 +406,16 @@ export const DEFAULT_ROLE_DEFINITIONS: RoleDefinitionDTO[] = [
     ],
   },
   {
+    roleKey: 'hiring_partner',
+    label: 'Hiring Partner',
+    shortLabel: 'Partner',
+    description: 'Verified external or campus hiring partner allowed to submit and manage their own role requests pending Admin approval. Cannot access Admin Console or approve payouts.',
+    badgeColor: '#F97316',
+    hierarchyLevel: 40,
+    isSystemProtected: false,
+    permissions: ['submit_hiring_requests', 'register_events'],
+  },
+  {
     roleKey: 'student_innovator',
     label: 'Student Innovator',
     shortLabel: 'Innovator',
@@ -470,6 +483,19 @@ export const CONSOLE_ACCESS_PERMISSIONS: NavarasPermission[] = [
   'approve_workforce_payments',
 ];
 
+export type VisualVariant =
+  | 'aurora-mesh-glass'
+  | 'bento-spotlight'
+  | 'editorial-grid'
+  | 'telemetry-accent';
+
+export const VISUAL_VARIANT_KEYS: VisualVariant[] = [
+  'aurora-mesh-glass',
+  'bento-spotlight',
+  'editorial-grid',
+  'telemetry-accent',
+];
+
 export interface AppearanceConfigDTO {
   primaryColor: string;
   secondaryColor: string;
@@ -480,6 +506,7 @@ export interface AppearanceConfigDTO {
   logoUrl: string;
   faviconUrl: string;
   heroBackground: 'tricolor-wave' | 'midnight-grid' | 'aurora-navy';
+  visualVariant: VisualVariant;
   showTricolorAnimation: boolean;
   animationIntensity: 'subtle' | 'balanced' | 'vivid';
   defaultTheme: 'dark' | 'light';
@@ -493,11 +520,12 @@ export const DEFAULT_APPEARANCE: AppearanceConfigDTO = {
   backgroundColor: '#080B16',
   headingFont: 'Space Grotesk',
   bodyFont: 'Inter',
-  logoUrl: '',
-  faviconUrl: '/favicon.svg',
+  logoUrl: '/navaras-logo.png',
+  faviconUrl: '/favicon.png',
   heroBackground: 'tricolor-wave',
+  visualVariant: 'aurora-mesh-glass',
   showTricolorAnimation: true,
-  animationIntensity: 'balanced',
+  animationIntensity: 'subtle',
   defaultTheme: 'dark',
   tagline: 'NAVARAS – ONE CAMPUS. MANY MINDS. ONE INNOVATIVE INDIA.',
 };

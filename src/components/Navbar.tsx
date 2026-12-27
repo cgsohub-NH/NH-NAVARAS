@@ -113,8 +113,11 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
           : 'bg-white/35 dark:bg-[#080B16]/32 navaras-glass border-b border-white/35 dark:border-white/10'
       }`}
     >
-      {/* Subtle Tricolor Top Crown */}
-      <div className="h-[2.5px] w-full tricolor-hairline opacity-95" aria-hidden="true" />
+      {/* Theme-matching subtle top gradient hairline synced to active visual variant */}
+      <div
+        className="nv-accent-bar w-full opacity-90"
+        aria-hidden="true"
+      />
 
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 lg:gap-8 px-4 sm:px-6 lg:px-8">
         {/* Zone 1: Brand Wordmark */}
@@ -123,16 +126,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
           className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9933] rounded-lg whitespace-nowrap shrink-0"
           aria-label="NAVARAS Home"
         >
-          {appearance.logoUrl ? (
-            <span className="inline-flex items-center gap-2.5">
-              <img src={appearance.logoUrl} alt="NAVARAS Logo" className="h-8 w-8 rounded-lg object-cover ring-1 ring-[#FF9933]/40" />
-              <span className="font-display font-extrabold text-[18px] tracking-[0.11em] text-[#080B16] dark:text-white">
-                NAVARAS
-              </span>
-            </span>
-          ) : (
-            <BrandLogo size={32} />
-          )}
+          <BrandLogo size={34} logoUrl={appearance.logoUrl} />
         </button>
 
         {/* Zone 2: Clean Single-Line Navigation Links */}

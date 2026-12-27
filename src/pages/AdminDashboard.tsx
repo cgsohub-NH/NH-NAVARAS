@@ -11,8 +11,10 @@ import {
   GitBranch,
   GraduationCap,
   Handshake,
+  IdCard,
   IndianRupee,
   LayoutDashboard,
+  LayoutTemplate,
   Lightbulb,
   Megaphone,
   Menu,
@@ -34,8 +36,13 @@ import {
 } from 'lucide-react';
 import { AdminAnalyticsPanel } from '../components/AdminAnalyticsPanel';
 import { AdminAppearancePanel } from '../components/AdminAppearancePanel';
+import { AdminCmsSectionsPanel } from '../components/AdminCmsSectionsPanel';
+import { AdminMemberIdPanel } from '../components/AdminMemberIdPanel';
+import { AdminCommunityHiringPanel } from '../components/AdminCommunityHiringPanel';
+import { AdminEventsPanel } from '../components/AdminEventsPanel';
 import { AdminExtendedTabs } from '../components/AdminExtendedTabs';
 import { AdminNavarasTabs } from '../components/AdminNavarasTabs';
+import { AdminProjectsPanel } from '../components/AdminProjectsPanel';
 import { AdminRoleManagementPanel } from '../components/AdminRoleManagementPanel';
 import { AdminAdsPanel } from '../components/business/AdminAdsPanel';
 import { AdminCollegesPanel } from '../components/business/AdminCollegesPanel';
@@ -57,30 +64,24 @@ import { useAppearance } from '../contexts/AppearanceContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { syncBatchUsersToPostgres } from '../lib/apiClient';
-import { EVENT_CATEGORIES, TEAM_GROUPS } from '../lib/constants';
+import { TEAM_GROUPS } from '../lib/constants';
 import {
   createAnnouncement,
-  createEvent,
   createTeamMember,
   deleteAnnouncement,
   deleteContactMessage,
-  deleteDiscussion,
-  deleteEvent,
-  deleteProject,
   deleteTeamMember,
+  fetchAllEventsForAdmin,
   fetchAllProjectsForAdmin,
   fetchAllRegistrations,
   fetchAllUsersForAdmin,
   fetchAnnouncements,
   fetchContactMessages,
   fetchDiscussions,
-  fetchEvents,
   fetchTeam,
   saveSiteStats,
   seedSampleDatabase,
   updateContactMessageStatus,
-  updateEvent,
-  updateProject,
 } from '../lib/firestoreService';
 import { fetchAllCertificatesAdmin, fetchAllIdeasAdmin } from '../lib/navarasService';
 import { formatTimestamp } from '../lib/validation';
@@ -90,9 +91,7 @@ import type {
   CertificateItem,
   ContactMessage,
   DiscussionPost,
-  EventCategory,
   EventItem,
-  EventStatus,
   IdeaItem,
   PageRoute,
   ProjectItem,
@@ -134,6 +133,8 @@ type AdminTab =
   | 'team-payroll'
   | 'earning-hub'
   | 'xp-rules'
+  | 'cms-sections'
+  | 'member-ids'
   | 'analytics'
   | 'settings';
 
@@ -156,6 +157,7 @@ const SIDEBAR_ITEMS: {
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, group: 'Core' },
   { id: 'users', label: 'User Management', icon: Users, group: 'Access', perm: 'view_users' },
   { id: 'roles', label: 'Role Management', icon: Shield, group: 'Access', perm: 'view_users' },
+  { id: 'member-ids', label: 'Member IDs', icon: IdCard, group: 'Access', perm: 'view_users' },
   { id: 'verification', label: 'Student Verification', icon: UserCheck, group: 'Access', perm: 'verify_students' },
   { id: 'events', label: 'Events Management', icon: Calendar, group: 'Operations', perm: 'manage_events' },
   { id: 'projects', label: 'Project Management', icon: FolderGit2, group: 'Innovation', perm: 'review_projects' },
@@ -183,6 +185,7 @@ const SIDEBAR_ITEMS: {
   { id: 'team-payroll', label: 'Team Payroll & Payments', icon: IndianRupee, group: 'Workforce', perm: 'approve_workforce_payments' },
   { id: 'earning-hub', label: 'Earning Opportunities', icon: IndianRupee, group: 'Workforce', perm: 'manage_opportunities' },
   { id: 'xp-rules', label: 'XP Rules & Levels', icon: Star, group: 'Recognition', perm: 'manage_xp' },
+  { id: 'cms-sections', label: 'CMS Sections', icon: LayoutTemplate, group: 'System', perm: 'manage_settings' },
   { id: 'analytics', label: 'Analytics', icon: BarChart3, group: 'Insights', perm: 'view_analytics' },
   { id: 'settings', label: 'Platform Settings', icon: Settings, group: 'System' },
 ];
@@ -215,18 +218,6 @@ export function AdminDashboard({
   const [discussions, setDiscussions] = useState<DiscussionPost[]>([]);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
 
-  // Event form
-  const [evTitle, setEvTitle] = useState('');
-  const [evCat, setEvCat] = useState<EventCategory>('Hackathons');
-  const [evStatus, setEvStatus] = useState<EventStatus>('upcoming');
-  const [evDate, setEvDate] = useState('');
-  const [evTime, setEvTime] = useState('');
-  const [evVenue, setEvVenue] = useState('');
-  const [evCap, setEvCap] = useState(80);
-  const [evBanner, setEvBanner] = useState('hackathon');
-  const [evDesc, setEvDesc] = useState('');
-  const [evEditId, setEvEditId] = useState<string | null>(null);
-
   // Team form
   const [tmName, setTmName] = useState('');
   const [tmDesig, setTmDesig] = useState('');
@@ -253,7 +244,7 @@ export function AdminDashboard({
     try {
       const [u, ev, rg, pr, id, ct, tm, an, di, ms] = await Promise.all([
         fetchAllUsersForAdmin().catch(() => []),
-        fetchEvents(),
+        fetchAllEventsForAdmin().catch(() => []),
         fetchAllRegistrations().catch(() => []),
         fetchAllProjectsForAdmin().catch(() => []),
         fetchAllIdeasAdmin().catch(() => []),
@@ -264,7 +255,7 @@ export function AdminDashboard({
         fetchContactMessages().catch(() => []),
       ]);
       setStudents(u);
-      setEvents(ev.isSample ? [] : ev.items);
+      setEvents(ev);
       setRegistrations(rg);
       setProjects(pr);
       setIdeas(id);
@@ -365,54 +356,6 @@ export function AdminDashboard({
       showToast('Could not seed database. Check administrator permissions.', 'error');
     } finally {
       setSeeding(false);
-    }
-  };
-
-  const handleEventSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    try {
-      if (evEditId) {
-        await updateEvent(evEditId, {
-          title: evTitle,
-          category: evCat,
-          status: evStatus,
-          date: evDate,
-          time: evTime,
-          venue: evVenue,
-          capacity: Number(evCap),
-          bannerKey: evBanner,
-          description: evDesc,
-        });
-        showToast('Event updated.', 'success');
-      } else {
-        await createEvent(
-          {
-            title: evTitle,
-            category: evCat,
-            status: evStatus,
-            date: evDate,
-            time: evTime,
-            venue: evVenue,
-            capacity: Number(evCap),
-            bannerKey: evBanner,
-            description: evDesc,
-            organizer: 'NAVARAS Campus Team',
-            featured: true,
-          },
-          user.uid
-        );
-        showToast('Event created.', 'success');
-      }
-      setEvEditId(null);
-      setEvTitle('');
-      setEvDate('');
-      setEvTime('');
-      setEvVenue('');
-      setEvDesc('');
-      await loadAll();
-      onDataChanged();
-    } catch {
-      showToast('Failed to save event.', 'error');
     }
   };
 
@@ -601,184 +544,30 @@ export function AdminDashboard({
           )}
 
           {tab === 'events' && (
-            <div className="space-y-6">
-              <form
-                onSubmit={handleEventSubmit}
-                className="rounded-2xl border border-slate-800 bg-[#0C1224] p-6 space-y-4"
-              >
-                <h2 className="text-base font-semibold text-white">
-                  {evEditId ? 'Edit Event' : 'Create Event'}
-                </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <input required placeholder="Event Title" value={evTitle} onChange={(e) => setEvTitle(e.target.value)} className={`sm:col-span-2 ${darkInput}`} />
-                  <select value={evCat} onChange={(e) => setEvCat(e.target.value as EventCategory)} className={darkInput}>
-                    {EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                  <input required placeholder="Date (e.g., Mar 14, 2027)" value={evDate} onChange={(e) => setEvDate(e.target.value)} className={darkInput} />
-                  <input required placeholder="Time (e.g., 10:00 AM)" value={evTime} onChange={(e) => setEvTime(e.target.value)} className={darkInput} />
-                  <input required placeholder="Venue" value={evVenue} onChange={(e) => setEvVenue(e.target.value)} className={darkInput} />
-                  <select value={evStatus} onChange={(e) => setEvStatus(e.target.value as EventStatus)} className={darkInput}>
-                    <option value="upcoming">Upcoming</option>
-                    <option value="ongoing">Ongoing</option>
-                    <option value="past">Past</option>
-                  </select>
-                  <input required type="number" min={1} max={10000} value={evCap} onChange={(e) => setEvCap(Number(e.target.value))} placeholder="Capacity" className={darkInput} />
-                  <select value={evBanner} onChange={(e) => setEvBanner(e.target.value)} className={darkInput}>
-                    <option value="hackathon">Hackathon Banner</option>
-                    <option value="agriRover">Robotics Banner</option>
-                    <option value="smartGrid">IoT Banner</option>
-                    <option value="medVision">Wearable Banner</option>
-                    <option value="communityCollab">Team Banner</option>
-                  </select>
-                  <textarea required rows={2} minLength={10} placeholder="Description" value={evDesc} onChange={(e) => setEvDesc(e.target.value)} className={`sm:col-span-3 ${darkInput}`} />
-                </div>
-                <div className="flex gap-2">
-                  <button type="submit" className="rounded-lg bg-[#FF9933] hover:bg-[#f08b24] text-[#080B16] px-5 py-2 text-xs font-semibold">
-                    {evEditId ? 'Save Event' : 'Publish Event'}
-                  </button>
-                  {evEditId && (
-                    <button type="button" onClick={() => { setEvEditId(null); setEvTitle(''); setEvDesc(''); }} className="rounded-lg border border-slate-700 px-4 py-2 text-xs text-slate-300">
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </form>
-
-              <div className="rounded-2xl border border-slate-800 bg-[#0C1224] overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="border-b border-slate-800 text-left text-xs text-slate-400">
-                    <tr>
-                      <th className="px-6 py-3 font-medium">Title</th>
-                      <th className="px-6 py-3 font-medium">Category</th>
-                      <th className="px-6 py-3 font-medium">Status</th>
-                      <th className="px-6 py-3 font-medium">Seats</th>
-                      <th className="px-6 py-3 font-medium">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/70">
-                    {events.map((ev) => (
-                      <tr key={ev.id} className="hover:bg-slate-800/20">
-                        <td className="px-6 py-3 font-medium text-white">{ev.title}</td>
-                        <td className="px-6 py-3 text-slate-400">{ev.category}</td>
-                        <td className="px-6 py-3 capitalize text-slate-400">{ev.status}</td>
-                        <td className="px-6 py-3 font-mono tabular-nums text-slate-300">{ev.registeredCount}/{ev.capacity}</td>
-                        <td className="px-6 py-3 flex items-center gap-3">
-                          <button
-                            onClick={() => {
-                              setEvEditId(ev.id);
-                              setEvTitle(ev.title);
-                              setEvCat(ev.category);
-                              setEvStatus(ev.status);
-                              setEvDate(ev.date);
-                              setEvTime(ev.time);
-                              setEvVenue(ev.venue);
-                              setEvCap(ev.capacity);
-                              setEvBanner(ev.bannerKey || 'hackathon');
-                              setEvDesc(ev.description);
-                            }}
-                            className="text-xs font-semibold text-[#06B6D4]"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            onClick={async () => {
-                              await deleteEvent(ev.id);
-                              showToast('Event deleted.', 'info');
-                              loadAll();
-                              onDataChanged();
-                            }}
-                            className="text-rose-400 hover:text-rose-300"
-                            aria-label="Delete event"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <AdminEventsPanel
+              events={events}
+              adminUid={user.uid}
+              canManage={isAdmin || hasPermission('manage_events')}
+              onChanged={async () => {
+                await loadAll();
+                onDataChanged();
+              }}
+              onToast={showToast}
+            />
           )}
 
           {tab === 'projects' && (
-            <div className="rounded-2xl border border-slate-800 bg-[#0C1224] overflow-x-auto">
-              <div className="px-6 py-4 border-b border-slate-800">
-                <h2 className="text-base font-semibold text-white">Moderate Projects ({projects.length})</h2>
-              </div>
-              <table className="w-full text-sm">
-                <thead className="border-b border-slate-800 text-left text-xs text-slate-400">
-                  <tr>
-                    <th className="px-6 py-3 font-medium">Project</th>
-                    <th className="px-6 py-3 font-medium">Leader</th>
-                    <th className="px-6 py-3 font-medium">Status</th>
-                    <th className="px-6 py-3 font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/70">
-                  {projects.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-800/20">
-                      <td className="px-6 py-3">
-                        <p className="font-medium text-white">{p.title}</p>
-                        <p className="text-xs text-slate-400">{p.category}</p>
-                      </td>
-                      <td className="px-6 py-3 text-slate-400">{p.leaderName}</td>
-                      <td className="px-6 py-3 capitalize text-slate-300">{p.status}</td>
-                      <td className="px-6 py-3 flex items-center gap-2">
-                        <button
-                          onClick={async () => {
-                            await updateProject(p.id, { status: 'approved' });
-                            showToast(`Approved ${p.title}.`, 'success');
-                            loadAll();
-                            onDataChanged();
-                          }}
-                          className="rounded-md bg-emerald-500/15 text-emerald-400 p-1.5"
-                          title="Approve"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={async () => {
-                            await updateProject(p.id, { status: 'rejected' });
-                            showToast(`Rejected ${p.title}.`, 'info');
-                            loadAll();
-                            onDataChanged();
-                          }}
-                          className="rounded-md bg-rose-500/15 text-rose-400 p-1.5"
-                          title="Reject"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={async () => {
-                            await updateProject(p.id, { featured: !p.featured });
-                            showToast(p.featured ? 'Removed from featured.' : 'Marked as featured!', 'success');
-                            loadAll();
-                            onDataChanged();
-                          }}
-                          className={`rounded-md p-1.5 ${p.featured ? 'text-amber-400 bg-amber-500/15' : 'text-slate-500 hover:text-amber-400'}`}
-                          title="Toggle Featured"
-                        >
-                          <Star className={`w-3.5 h-3.5 ${p.featured ? 'fill-current' : ''}`} />
-                        </button>
-                        <button
-                          onClick={async () => {
-                            await deleteProject(p.id);
-                            showToast('Project deleted.', 'info');
-                            loadAll();
-                            onDataChanged();
-                          }}
-                          className="rounded-md p-1.5 text-slate-500 hover:text-rose-400"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AdminProjectsPanel
+              projects={projects}
+              adminUid={user.uid}
+              adminName={profile?.displayName || 'NAVARAS Admin'}
+              canManage={isAdmin || hasPermission('review_projects')}
+              onChanged={async () => {
+                await loadAll();
+                onDataChanged();
+              }}
+              onToast={showToast}
+            />
           )}
 
           {tab === 'announcements' && (
@@ -822,24 +611,18 @@ export function AdminDashboard({
           )}
 
           {tab === 'community' && (
-            <div className="rounded-2xl border border-slate-800 bg-[#0C1224] divide-y divide-slate-800/70">
-              <div className="px-6 py-4">
-                <h2 className="text-base font-semibold text-white">Manage Community Discussions ({discussions.length})</h2>
-              </div>
-              {discussions.length === 0 ? (
-                <p className="px-6 py-8 text-sm text-slate-400">No live discussions posted yet.</p>
-              ) : (
-                discussions.map((d) => (
-                  <div key={d.id} className="px-6 py-4 flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-semibold text-white">{d.title}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{d.authorName} · {d.topic}</p>
-                    </div>
-                    <button onClick={async () => { await deleteDiscussion(d.id); loadAll(); }} className="text-rose-400 shrink-0"><Trash2 className="w-4 h-4" /></button>
-                  </div>
-                ))
-              )}
-            </div>
+            <AdminCommunityHiringPanel
+              discussions={discussions}
+              adminUid={user.uid}
+              adminName={profile?.displayName || 'Administrator'}
+              adminEmail={user.email || undefined}
+              canManage={isAdmin || hasPermission('manage_community')}
+              onChanged={async () => {
+                await loadAll();
+                onDataChanged();
+              }}
+              onToast={(msg, type) => showToast(msg, type || 'info')}
+            />
           )}
 
           {(tab === 'opportunities' || tab === 'meetings') && (
@@ -880,6 +663,25 @@ export function AdminDashboard({
           {tab === 'team-payroll' && <AdminPayrollPanel />}
           {tab === 'earning-hub' && <AdminEarningHubPanel />}
           {tab === 'xp-rules' && <AdminXpRulesPanel />}
+          {tab === 'member-ids' && (
+            <AdminMemberIdPanel
+              canConfigure={isAdmin || hasPermission('manage_users') || hasPermission('manage_settings')}
+              canManageLifecycle={isAdmin || hasPermission('manage_users') || hasPermission('verify_students')}
+              canReassign={isAdmin || hasPermission('manage_users')}
+              onToast={(msg, type) => showToast(msg, type || 'info')}
+            />
+          )}
+
+          {tab === 'cms-sections' && (
+            <AdminCmsSectionsPanel
+              adminUid={user.uid}
+              canManage={isAdmin || hasPermission('manage_settings')}
+              onChanged={() => {
+                onDataChanged();
+              }}
+              onToast={(msg, type) => showToast(msg, type || 'info')}
+            />
+          )}
 
           {tab === 'settings' && (
             <div className="space-y-6">
@@ -948,9 +750,24 @@ export function AdminDashboard({
                       <label className="block text-xs font-medium text-slate-400 mb-1">Campus Address</label>
                       <input value={siteForm.campusAddress} onChange={(e) => setSiteForm({ ...siteForm, campusAddress: e.target.value })} className={darkInput} />
                     </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-medium text-slate-400 mb-1">Footer Description</label>
+                      <textarea
+                        rows={3}
+                        maxLength={360}
+                        placeholder="A collaborative campus innovation ecosystem connecting students, hiring partners, and live paid opportunities with verifiable CGSO-HUB certification."
+                        value={siteForm.footerDescription || ''}
+                        onChange={(e) => setSiteForm({ ...siteForm, footerDescription: e.target.value })}
+                        className={darkInput}
+                      />
+                    </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-400 mb-1">GitHub URL</label>
-                      <input value={siteForm.githubUrl || ''} onChange={(e) => setSiteForm({ ...siteForm, githubUrl: e.target.value })} className={darkInput} />
+                      <label className="block text-xs font-medium text-slate-400 mb-1">X (Twitter) URL</label>
+                      <input value={siteForm.xUrl || ''} onChange={(e) => setSiteForm({ ...siteForm, xUrl: e.target.value })} placeholder="https://x.com/..." className={darkInput} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-400 mb-1">Discord URL</label>
+                      <input value={siteForm.discordUrl || ''} onChange={(e) => setSiteForm({ ...siteForm, discordUrl: e.target.value })} placeholder="https://discord.gg/..." className={darkInput} />
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-slate-400 mb-1">LinkedIn URL</label>
@@ -961,7 +778,11 @@ export function AdminDashboard({
                       <input value={siteForm.instagramUrl || ''} onChange={(e) => setSiteForm({ ...siteForm, instagramUrl: e.target.value })} className={darkInput} />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-400 mb-1">YouTube URL</label>
+                      <label className="block text-xs font-medium text-slate-400 mb-1">GitHub URL (Optional)</label>
+                      <input value={siteForm.githubUrl || ''} onChange={(e) => setSiteForm({ ...siteForm, githubUrl: e.target.value })} className={darkInput} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-400 mb-1">YouTube URL (Optional)</label>
                       <input value={siteForm.youtubeUrl || ''} onChange={(e) => setSiteForm({ ...siteForm, youtubeUrl: e.target.value })} className={darkInput} />
                     </div>
                   </div>

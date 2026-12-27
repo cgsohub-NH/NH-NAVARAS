@@ -271,8 +271,6 @@ export function formatPlatformUserSafe(u: typeof platformUsers.$inferSelect) {
     bio: u.bio || '',
     skills: safeJsonArray(u.skillsJson),
     linkedinUrl: u.linkedinUrl || '',
-    githubUrl: u.githubUrl || '',
-    portfolioUrl: u.portfolioUrl || '',
     consentPrivacyAccepted: u.consentPrivacyAccepted,
     consentAcceptedAt: u.consentAcceptedAt,
     consentPublicProfile: u.consentPublicProfile,

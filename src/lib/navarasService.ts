@@ -620,8 +620,10 @@ export async function issueTop5Certificates(
   periodType: CertificatePeriodType,
   periodLabel: string,
   actorUid: string,
-  actorName: string
+  actorName: string,
+  campaign = 'CGSO-HUB'
 ): Promise<{ snapshotId: string; certIds: string[] }> {
+  const cleanCampaign = campaign.trim().slice(0, 60) || 'CGSO-HUB';
   const sliced = top5.slice(0, 5);
   if (sliced.length === 0) throw new Error('No ranked students available to issue certificates.');
 
@@ -675,6 +677,7 @@ export async function issueTop5Certificates(
         points: entry.points,
         periodType,
         periodLabel: periodLabel.trim().slice(0, 80),
+        campaign: cleanCampaign,
         issuedDateLabel,
         issuedByUid: actorUid,
         issuedByName: actorName.slice(0, 100),
@@ -689,7 +692,7 @@ export async function issueTop5Certificates(
       action: 'ISSUE_TOP5_CERTS',
       entityType: 'certificate',
       entityId: snapshotId,
-      summary: `Issued ${entries.length} Top-5 certificates for ${periodLabel} (${periodType})`,
+      summary: `Issued ${entries.length} Top-5 ${cleanCampaign} certificates for ${periodLabel} (${periodType})`,
       actorUid,
       actorName,
     });
@@ -845,9 +848,7 @@ export interface SaveStudentStoryInput {
   linkedUserUid?: string;
   memberStatus?: string;
   verified?: boolean;
-  githubUrl?: string;
   linkedinUrl?: string;
-  portfolioUrl?: string;
   instagramUrl?: string;
   published: boolean;
   featured: boolean;
@@ -878,9 +879,7 @@ export async function saveStudentStory(
   const linkedUserUidRaw = story.linkedUserUid?.trim() || '';
   const linkedUserUid = /^[a-zA-Z0-9_-]{1,128}$/.test(linkedUserUidRaw) ? linkedUserUidRaw : '';
   const memberStatus = story.memberStatus?.trim().slice(0, 60) || '';
-  const githubUrl = sanitizeHttpUrl(story.githubUrl);
   const linkedinUrl = sanitizeHttpUrl(story.linkedinUrl);
-  const portfolioUrl = sanitizeHttpUrl(story.portfolioUrl);
   const instagramUrl = sanitizeHttpUrl(story.instagramUrl);
   const displayOrder = Math.max(0, Math.min(1000, Math.round(Number(story.displayOrder) || 0)));
   const resolvedActorUid = auth.currentUser?.uid || actorUid;
@@ -944,10 +943,12 @@ export async function saveStudentStory(
   optListSet('awards', awards);
   optSet('linkedUserUid', linkedUserUid || undefined);
   optSet('memberStatus', memberStatus || undefined);
-  optSet('githubUrl', githubUrl);
   optSet('linkedinUrl', linkedinUrl);
-  optSet('portfolioUrl', portfolioUrl);
   optSet('instagramUrl', instagramUrl);
+  if (isUpdate) {
+    payload.githubUrl = deleteField();
+    payload.portfolioUrl = deleteField();
+  }
 
   try {
     if (story.id) {
