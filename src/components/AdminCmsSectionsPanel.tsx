@@ -40,7 +40,7 @@ const PRESET_SECTIONS: Omit<CmsSectionConfig, 'updatedAt' | 'updatedBy'>[] = [
     sectionKey: 'hero_welcome',
     isVisible: true,
     isRemoved: false,
-    eyebrowText: 'Campus Innovation Platform',
+    eyebrowText: '',
     headingText: 'WELCOME BACK TO NAVARAS!',
     descriptionText:
       'NAVARAS is a campus innovation platform where students can share ideas, showcase projects, participate in activities, connect with fellow innovators, and build skills for a brighter future.',

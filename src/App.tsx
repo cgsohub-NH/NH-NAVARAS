@@ -4,6 +4,7 @@ import { ToastProvider, useToast } from './contexts/ToastContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AppearanceProvider, useAppearance } from './contexts/AppearanceContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { AdminHubRouteGuard } from './components/AdminHubRouteGuard';
 import { BrandLogo } from './components/BrandLogo';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -158,6 +159,7 @@ const ROUTE_TITLES: Record<PageRoute, string> = {
 
 function AppContent() {
   const { user, profile, isAdmin, authReady } = useAuth();
+  const showAdminHub = Boolean(user && user.emailVerified && isAdmin);
   const { appearance } = useAppearance();
   const { showToast } = useToast();
 
@@ -416,13 +418,23 @@ function AppContent() {
               onSubmitNewProject={handleOpenSubmitProject}
             />
           )}
-          {route === '/opportunities' && <OpportunitiesPage onNavigate={navigate} />}
+          {route === '/opportunities' && (
+            <AdminHubRouteGuard isAdmin={showAdminHub} isAuthenticated={Boolean(user)} onNavigate={navigate}>
+              <OpportunitiesPage onNavigate={navigate} />
+            </AdminHubRouteGuard>
+          )}
           {route === '/questions' && (
-            <QuestionsPage onNavigate={navigate} onOpenProfile={openProfile} />
+            <AdminHubRouteGuard isAdmin={showAdminHub} isAuthenticated={Boolean(user)} onNavigate={navigate}>
+              <QuestionsPage onNavigate={navigate} onOpenProfile={openProfile} />
+            </AdminHubRouteGuard>
           )}
           {route === '/tasks' && <TasksPage onNavigate={navigate} />}
           {route === '/missions' && <MissionsPage onNavigate={navigate} />}
-          {route === '/skills' && <SkillsPage onNavigate={navigate} />}
+          {route === '/skills' && (
+            <AdminHubRouteGuard isAdmin={showAdminHub} isAuthenticated={Boolean(user)} onNavigate={navigate}>
+              <SkillsPage onNavigate={navigate} />
+            </AdminHubRouteGuard>
+          )}
           {route === '/leaderboard' && (
             <LeaderboardPage
               approvedProjects={projects}
@@ -472,15 +484,51 @@ function AppContent() {
               onOpenVerify={openVerify}
             />
           )}
-          {route === '/business' && <BusinessHubPage onNavigate={navigate} />}
-          {route === '/teams' && <TeamsPage onNavigate={navigate} />}
-          {route === '/learn' && <LearnPage onNavigate={navigate} />}
-          {route === '/career' && <CareerPage onNavigate={navigate} />}
-          {route === '/ventures' && <VenturesPage onNavigate={navigate} />}
-          {route === '/network' && <NetworkPage onNavigate={navigate} />}
-          {route === '/competitions' && <CompetitionsPage onNavigate={navigate} />}
-          {route === '/plans' && <PlansPage onNavigate={navigate} />}
-          {route === '/mentors' && <MentorsPage onNavigate={navigate} />}
+          {route === '/business' && (
+            <AdminHubRouteGuard isAdmin={showAdminHub} isAuthenticated={Boolean(user)} onNavigate={navigate}>
+              <BusinessHubPage onNavigate={navigate} />
+            </AdminHubRouteGuard>
+          )}
+          {route === '/teams' && (
+            <AdminHubRouteGuard isAdmin={showAdminHub} isAuthenticated={Boolean(user)} onNavigate={navigate}>
+              <TeamsPage onNavigate={navigate} />
+            </AdminHubRouteGuard>
+          )}
+          {route === '/learn' && (
+            <AdminHubRouteGuard isAdmin={showAdminHub} isAuthenticated={Boolean(user)} onNavigate={navigate}>
+              <LearnPage onNavigate={navigate} />
+            </AdminHubRouteGuard>
+          )}
+          {route === '/career' && (
+            <AdminHubRouteGuard isAdmin={showAdminHub} isAuthenticated={Boolean(user)} onNavigate={navigate}>
+              <CareerPage onNavigate={navigate} />
+            </AdminHubRouteGuard>
+          )}
+          {route === '/ventures' && (
+            <AdminHubRouteGuard isAdmin={showAdminHub} isAuthenticated={Boolean(user)} onNavigate={navigate}>
+              <VenturesPage onNavigate={navigate} />
+            </AdminHubRouteGuard>
+          )}
+          {route === '/network' && (
+            <AdminHubRouteGuard isAdmin={showAdminHub} isAuthenticated={Boolean(user)} onNavigate={navigate}>
+              <NetworkPage onNavigate={navigate} />
+            </AdminHubRouteGuard>
+          )}
+          {route === '/competitions' && (
+            <AdminHubRouteGuard isAdmin={showAdminHub} isAuthenticated={Boolean(user)} onNavigate={navigate}>
+              <CompetitionsPage onNavigate={navigate} />
+            </AdminHubRouteGuard>
+          )}
+          {route === '/plans' && (
+            <AdminHubRouteGuard isAdmin={showAdminHub} isAuthenticated={Boolean(user)} onNavigate={navigate}>
+              <PlansPage onNavigate={navigate} />
+            </AdminHubRouteGuard>
+          )}
+          {route === '/mentors' && (
+            <AdminHubRouteGuard isAdmin={showAdminHub} isAuthenticated={Boolean(user)} onNavigate={navigate}>
+              <MentorsPage onNavigate={navigate} />
+            </AdminHubRouteGuard>
+          )}
           {route === '/earning' && <EarningHubPage onNavigate={navigate} />}
           {route === '/admin' && (
             <AdminDashboard

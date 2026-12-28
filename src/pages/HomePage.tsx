@@ -16,7 +16,6 @@ import {
   MapPin,
   Network,
   Rocket,
-  Sparkles,
   Target,
   UserPlus,
   Users,
@@ -350,14 +349,7 @@ export function HomePage({
                   />
                 )}
 
-                <div className="relative z-10 px-6 py-10 sm:px-12 sm:py-14 lg:px-16 lg:py-16 text-center">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-slate-700/80 bg-[#111827] px-4 py-1.5 mb-6">
-                    <Sparkles className="w-3.5 h-3.5 text-[#FF9933]" />
-                    <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#FF9933]">
-                      {heroCms?.eyebrowText || 'Campus Innovation Platform'}
-                    </span>
-                  </div>
-
+                <div className="relative z-10 px-6 py-11 sm:px-12 sm:py-16 lg:px-16 lg:py-[4.5rem] text-center">
                   <h1 className="font-display text-[clamp(2.1rem,4.8vw,3.9rem)] font-black uppercase leading-[1.06] tracking-[-0.025em] mb-4">
                     <span className="bg-gradient-to-r from-[#FFB347] via-[#E879F9] to-[#22D3EE] bg-clip-text text-transparent">
                       {heroCms?.headingText || 'WELCOME BACK TO NAVARAS!'}
