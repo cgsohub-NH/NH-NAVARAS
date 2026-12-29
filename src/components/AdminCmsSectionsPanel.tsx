@@ -24,6 +24,7 @@ import {
   updateDashboardFeatureFlags,
   type DashboardFeatureFlagsDTO,
 } from '../lib/apiClient';
+import { syncFeatureFlagsToFirestoreSettings } from '../lib/firestoreAdminSync';
 import { useAppearance } from '../contexts/AppearanceContext';
 import { StudentMasterOverviewWidget } from './earning/StudentMasterOverviewWidget';
 import type { CmsSectionConfig } from '../types';
@@ -118,7 +119,8 @@ export function AdminCmsSectionsPanel({
     if (!canManage || savingFlag) return;
     setSavingFlag(true);
     try {
-      await updateDashboardFeatureFlags(patch);
+      const updated = await updateDashboardFeatureFlags(patch);
+      await syncFeatureFlagsToFirestoreSettings(updated, adminUid);
       await refreshFeatureFlags();
       onToast(label, 'success');
     } catch (err) {

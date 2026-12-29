@@ -18,7 +18,7 @@ interface FooterProps {
 }
 
 const CONTACT_EMAIL = 'cgsohub@gmail.com';
-const WHATSAPP_URL = 'https://wa.me/917976437073';
+const WHATSAPP_URL = 'https://chat.whatsapp.com/JPUK3EQcZCSCjavCYwwyt4?s=cl&p=a&iam=2';
 const LINKEDIN_PROFILE_URL = 'https://www.linkedin.com/in/cgso-hub-a16367458';
 const DEFAULT_FOOTER_DESCRIPTION =
   'A collaborative campus innovation ecosystem connecting students, hiring partners, and live paid opportunities with verifiable CGSO-HUB certification.';

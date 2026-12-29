@@ -1,32 +1,7 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import {
-  doc,
-  getDocFromServer,
-  getFirestore,
-  initializeFirestore,
-  type Firestore,
-} from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { doc, getDocFromServer } from 'firebase/firestore';
+import { auth, db, firebaseApp, firebaseConfig, firestoreDatabaseId } from './firebaseConfig';
 
-const app = initializeApp(firebaseConfig);
-
-function createFirestoreInstance(): Firestore {
-  try {
-    return initializeFirestore(
-      app,
-      {
-        experimentalAutoDetectLongPolling: true,
-      },
-      firebaseConfig.firestoreDatabaseId
-    );
-  } catch {
-    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
-  }
-}
-
-export const db = createFirestoreInstance();
-export const auth = getAuth(app);
+export { auth, db, firebaseApp, firebaseConfig, firestoreDatabaseId };
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'cgsohub@gmail.com';
 

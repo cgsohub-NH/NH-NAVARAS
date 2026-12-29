@@ -104,8 +104,13 @@ export interface UserProfile {
   initials?: string;
   avatarColor?: string;
   xpTotal?: number;
+  xp?: number;
   completedTasksCount?: number;
   answersCount?: number;
+  status?: 'pending' | 'issued' | 'approved' | 'revoked' | 'deleted';
+  memberIdStatus?: 'pending' | 'issued' | 'approved' | 'revoked' | 'deleted';
+  memberIdLocked?: boolean;
+  email?: string;
   isPublic: boolean;
   role: 'student' | 'admin';
   createdAt?: unknown;

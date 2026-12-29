@@ -665,6 +665,8 @@ export function AdminDashboard({
           {tab === 'xp-rules' && <AdminXpRulesPanel />}
           {tab === 'member-ids' && (
             <AdminMemberIdPanel
+              adminUid={user.uid}
+              adminEmail={user.email || ''}
               canConfigure={isAdmin || hasPermission('manage_users') || hasPermission('manage_settings')}
               canManageLifecycle={isAdmin || hasPermission('manage_users') || hasPermission('verify_students')}
               canReassign={isAdmin || hasPermission('manage_users')}

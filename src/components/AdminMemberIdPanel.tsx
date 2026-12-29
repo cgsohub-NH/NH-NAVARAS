@@ -1,45 +1,59 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
   History,
   IdCard,
   Lock,
-  RefreshCw,
+  RotateCcw,
   Save,
   Search,
   ShieldAlert,
+  Trash2,
   Unlock,
   XCircle,
 } from 'lucide-react';
 import {
-  approveMemberIdApi,
-  fetchAdminMemberIdDashboard,
-  issueMemberIdApi,
-  reassignMemberIdApi,
-  revokeMemberIdApi,
-  setMemberIdLockApi,
-  updateAdminMemberIdConfig,
-  type MemberIdAuditEventDTO,
-  type MemberIdConfigDTO,
-  type MemberIdRegistryItemDTO,
-} from '../lib/apiClient';
+  DEFAULT_FIRESTORE_MEMBER_ID_SETTINGS,
+  approveMemberIdInFirestore,
+  issueMemberIdInFirestore,
+  permanentlyDeleteMemberInFirestore,
+  reassignMemberIdInFirestore,
+  restoreMemberInFirestore,
+  revokeMemberIdInFirestore,
+  saveMemberIdSettingsToFirestore,
+  softDeleteMemberInFirestore,
+  subscribeAdminMembers,
+  subscribeAuditLogs,
+  subscribeMemberIdSettings,
+  toggleMemberIdLockInFirestore,
+  type FirestoreAuditLogEntry,
+  type FirestoreMemberIdSettings,
+  type FirestoreMemberRow,
+  type FirestoreMemberStatus,
+} from '../lib/firestoreAdminSync';
 import { formatMemberIdMask } from '../lib/constants';
+import { formatTimestamp } from '../lib/validation';
 
 interface AdminMemberIdPanelProps {
+  adminUid: string;
+  adminEmail: string;
   canConfigure: boolean;
   canManageLifecycle: boolean;
   canReassign: boolean;
   onToast: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
-const STATUS_BADGE: Record<MemberIdRegistryItemDTO['memberIdStatus'], string> = {
+const STATUS_BADGE: Record<FirestoreMemberStatus, string> = {
   approved: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-300',
   issued: 'border-cyan-500/35 bg-cyan-500/12 text-cyan-300',
   pending: 'border-amber-500/35 bg-amber-500/12 text-amber-300',
   revoked: 'border-rose-500/35 bg-rose-500/12 text-rose-300',
+  deleted: 'border-slate-600/50 bg-slate-800/70 text-slate-400',
 };
 
 export function AdminMemberIdPanel({
+  adminUid,
+  adminEmail,
   canConfigure,
   canManageLifecycle,
   canReassign,
@@ -49,48 +63,71 @@ export function AdminMemberIdPanel({
   const [savingConfig, setSavingConfig] = useState(false);
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | MemberIdRegistryItemDTO['memberIdStatus']>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | FirestoreMemberStatus>('all');
 
-  const [config, setConfig] = useState<MemberIdConfigDTO>({
-    prefix: 'NHR',
-    year: 2026,
-    suffixLength: 7,
-    autoIssueOnSignup: true,
-    lockManualOverrides: false,
-    mask: 'NHR-2026-*******',
-  });
-  const [members, setMembers] = useState<MemberIdRegistryItemDTO[]>([]);
-  const [events, setEvents] = useState<MemberIdAuditEventDTO[]>([]);
+  const [config, setConfig] = useState<FirestoreMemberIdSettings>(DEFAULT_FIRESTORE_MEMBER_ID_SETTINGS);
+  const [savedMask, setSavedMask] = useState(DEFAULT_FIRESTORE_MEMBER_ID_SETTINGS.mask);
+  const [members, setMembers] = useState<FirestoreMemberRow[]>([]);
+  const [events, setEvents] = useState<FirestoreAuditLogEntry[]>([]);
 
-  // Inline manual reassign drawer state (no window.prompt)
+  // Inline manual reassign drawer & permanent delete confirm state (no window.prompt / window.confirm)
   const [reassignUid, setReassignUid] = useState<string | null>(null);
   const [customId, setCustomId] = useState('');
   const [reason, setReason] = useState('');
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await fetchAdminMemberIdDashboard();
-      setConfig(data.config);
-      setMembers(data.members);
-      setEvents(data.events);
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Failed to load Member ID registry.', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [onToast]);
+  const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    setLoading(true);
+    let membersReady = false;
+    let configReady = false;
+
+    const markLoaded = () => {
+      if (membersReady && configReady) setLoading(false);
+    };
+
+    const unsubMembers = subscribeAdminMembers(
+      (rows) => {
+        setMembers(rows);
+        membersReady = true;
+        markLoaded();
+      },
+      () => {
+        onToast('Could not subscribe to Firestore members. Check Admin permissions.', 'error');
+        setLoading(false);
+      }
+    );
+
+    const unsubSettings = subscribeMemberIdSettings(
+      (cfg) => {
+        setConfig(cfg);
+        setSavedMask(cfg.mask);
+        configReady = true;
+        markLoaded();
+      },
+      () => {
+        configReady = true;
+        markLoaded();
+      }
+    );
+
+    const unsubLogs = subscribeAuditLogs(
+      (logs) => setEvents(logs),
+      () => undefined
+    );
+
+    return () => {
+      unsubMembers();
+      unsubSettings();
+      unsubLogs();
+    };
+  }, [onToast]);
 
   const liveMask = formatMemberIdMask(config.prefix, config.year, config.suffixLength);
 
   const filteredMembers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return members.filter((m) => {
-      if (statusFilter !== 'all' && m.memberIdStatus !== statusFilter) return false;
+      if (statusFilter !== 'all' && m.status !== statusFilter) return false;
       if (!q) return true;
       return (
         m.displayName.toLowerCase().includes(q) ||
@@ -101,25 +138,26 @@ export function AdminMemberIdPanel({
     });
   }, [members, search, statusFilter]);
 
-  const replaceMember = (updated: MemberIdRegistryItemDTO) => {
-    setMembers((prev) => prev.map((m) => (m.uid === updated.uid ? updated : m)));
-  };
-
   const handleSaveConfig = async (e: FormEvent) => {
     e.preventDefault();
     if (!canConfigure) return;
     setSavingConfig(true);
     try {
-      const next = await updateAdminMemberIdConfig({
-        prefix: config.prefix,
-        year: config.year,
-        suffixLength: config.suffixLength,
-        autoIssueOnSignup: config.autoIssueOnSignup,
-        lockManualOverrides: config.lockManualOverrides,
-      });
+      const next = await saveMemberIdSettingsToFirestore(
+        {
+          prefix: config.prefix,
+          year: config.year,
+          suffixLength: config.suffixLength,
+          autoIssueOnSignup: config.autoIssueOnSignup,
+          lockManualOverrides: config.lockManualOverrides,
+        },
+        savedMask,
+        adminUid,
+        adminEmail
+      );
       setConfig(next);
-      onToast(`Saved Member ID format rules (${next.mask}).`, 'success');
-      void load();
+      setSavedMask(next.mask);
+      onToast(`Saved Member ID rules (${next.mask}) to Firestore.`, 'success');
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Failed to save ID rules.', 'error');
     } finally {
@@ -127,13 +165,11 @@ export function AdminMemberIdPanel({
     }
   };
 
-  const runAction = async (uid: string, fn: () => Promise<MemberIdRegistryItemDTO>, okMsg: string) => {
+  const runAction = async (uid: string, fn: () => Promise<unknown>, okMsg: string) => {
     setBusyUid(uid);
     try {
-      const updated = await fn();
-      replaceMember(updated);
+      await fn();
       onToast(okMsg, 'success');
-      void load();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Member ID action failed.', 'error');
     } finally {
@@ -143,11 +179,12 @@ export function AdminMemberIdPanel({
 
   const handleSubmitReassign = async (e: FormEvent) => {
     e.preventDefault();
-    if (!reassignUid) return;
+    const target = members.find((m) => m.uid === reassignUid);
+    if (!target) return;
     await runAction(
-      reassignUid,
-      () => reassignMemberIdApi(reassignUid, customId, reason),
-      'Member ID reassigned and logged.'
+      target.uid,
+      () => reassignMemberIdInFirestore(target, customId, reason, config, adminUid, adminEmail),
+      `Reassigned Member ID for ${target.displayName}.`
     );
     setReassignUid(null);
     setCustomId('');
@@ -166,21 +203,17 @@ export function AdminMemberIdPanel({
             Unique Member ID System
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Server-generated IDs with enforced uniqueness, audit logging, manual override locks, and strict PII isolation (enrollment, phone, and DOB never exposed here).
+            Real-time Firestore sync across members, ID rules, and audit logs. Private PII (enrollment, phone, DOB) remains strictly isolated.
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            Live Sync
+          </span>
           <span className="rounded-lg border border-white/12 bg-[#0C1224] px-3 py-1.5 text-xs font-mono text-white">
             {liveMask}
           </span>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#0C1224] hover:border-[#FF9933]/60 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
         </div>
       </div>
 
@@ -331,7 +364,7 @@ export function AdminMemberIdPanel({
             />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {(['all', 'pending', 'issued', 'approved', 'revoked'] as const).map((st) => (
+            {(['all', 'pending', 'issued', 'approved', 'revoked', 'deleted'] as const).map((st) => (
               <button
                 key={st}
                 type="button"
@@ -353,7 +386,7 @@ export function AdminMemberIdPanel({
             <thead className="bg-[#080B16]/80 text-slate-400 uppercase tracking-wider text-[10px]">
               <tr>
                 <th className="px-4 py-3">Member</th>
-                <th className="px-4 py-3">Branch / Year</th>
+                <th className="px-4 py-3">Branch / XP</th>
                 <th className="px-4 py-3">Unique Member ID</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Lifecycle Actions</th>
@@ -363,7 +396,7 @@ export function AdminMemberIdPanel({
               {loading ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-10 text-center text-slate-400">
-                    Loading Member ID registry...
+                    Connecting to Firestore real-time registry...
                   </td>
                 </tr>
               ) : filteredMembers.length === 0 ? (
@@ -375,15 +408,19 @@ export function AdminMemberIdPanel({
               ) : (
                 filteredMembers.map((m) => {
                   const busy = busyUid === m.uid;
+                  const isDeleted = m.status === 'deleted';
+                  const confirmingPermDelete = confirmDeleteUid === m.uid;
                   return (
-                    <tr key={m.uid} className="hover:bg-white/[0.02] transition-colors">
+                    <tr key={m.uid} className={`hover:bg-white/[0.02] transition-colors ${isDeleted ? 'opacity-70' : ''}`}>
                       <td className="px-4 py-3">
                         <p className="font-semibold text-white">{m.displayName}</p>
-                        <p className="text-[11px] text-slate-400 truncate max-w-[200px]">{m.email}</p>
+                        <p className="text-[11px] text-slate-400 truncate max-w-[200px]">
+                          {m.email || m.uid}
+                        </p>
                       </td>
                       <td className="px-4 py-3 text-slate-300">
                         <p>{m.branch || '—'}</p>
-                        <p className="text-[11px] text-slate-500">{m.yearOfStudy || ''}</p>
+                        <p className="text-[11px] font-mono text-emerald-400">{m.xp} XP · {m.role}</p>
                       </td>
                       <td className="px-4 py-3 font-mono text-white">
                         <span className="inline-flex items-center gap-1.5">
@@ -396,15 +433,15 @@ export function AdminMemberIdPanel({
                       <td className="px-4 py-3">
                         <span
                           className={`inline-flex rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                            STATUS_BADGE[m.memberIdStatus] || STATUS_BADGE.pending
+                            STATUS_BADGE[m.status] || STATUS_BADGE.pending
                           }`}
                         >
-                          {m.memberIdStatus}
+                          {m.status}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          {canManageLifecycle && (
+                          {canManageLifecycle && !isDeleted && (
                             <>
                               <button
                                 type="button"
@@ -412,7 +449,7 @@ export function AdminMemberIdPanel({
                                 onClick={() =>
                                   void runAction(
                                     m.uid,
-                                    () => issueMemberIdApi(m.uid),
+                                    () => issueMemberIdInFirestore(m, config, adminUid, adminEmail),
                                     `Issued new ID for ${m.displayName}.`
                                   )
                                 }
@@ -422,11 +459,11 @@ export function AdminMemberIdPanel({
                               </button>
                               <button
                                 type="button"
-                                disabled={busy || m.memberIdStatus === 'approved'}
+                                disabled={busy || m.status === 'approved'}
                                 onClick={() =>
                                   void runAction(
                                     m.uid,
-                                    () => approveMemberIdApi(m.uid),
+                                    () => approveMemberIdInFirestore(m, config, adminUid, adminEmail),
                                     `Approved ID for ${m.displayName}.`
                                   )
                                 }
@@ -436,11 +473,11 @@ export function AdminMemberIdPanel({
                               </button>
                               <button
                                 type="button"
-                                disabled={busy || m.memberIdStatus === 'revoked'}
+                                disabled={busy || m.status === 'revoked'}
                                 onClick={() =>
                                   void runAction(
                                     m.uid,
-                                    () => revokeMemberIdApi(m.uid),
+                                    () => revokeMemberIdInFirestore(m, adminUid, adminEmail),
                                     `Revoked ID for ${m.displayName}.`
                                   )
                                 }
@@ -450,7 +487,7 @@ export function AdminMemberIdPanel({
                               </button>
                             </>
                           )}
-                          {canReassign && (
+                          {canReassign && !isDeleted && (
                             <>
                               <button
                                 type="button"
@@ -477,20 +514,88 @@ export function AdminMemberIdPanel({
                                 onClick={() =>
                                   void runAction(
                                     m.uid,
-                                    () => setMemberIdLockApi(m.uid, !m.memberIdLocked),
+                                    () => toggleMemberIdLockInFirestore(m, !m.memberIdLocked, adminUid, adminEmail),
                                     `${m.memberIdLocked ? 'Unlocked' : 'Locked'} ID override for ${m.displayName}.`
                                   )
                                 }
                                 className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 hover:bg-white/10 px-2 py-1 text-[11px] text-slate-200 disabled:opacity-40"
                                 title={m.memberIdLocked ? 'Unlock manual override' : 'Lock manual override'}
                               >
-                                {m.memberIdLocked ? (
-                                  <Unlock className="w-3 h-3" />
-                                ) : (
-                                  <Lock className="w-3 h-3" />
-                                )}
+                                {m.memberIdLocked ? <Unlock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
                               </button>
                             </>
+                          )}
+
+                          {canReassign && !isDeleted && m.uid !== adminUid && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void runAction(
+                                  m.uid,
+                                  () => softDeleteMemberInFirestore(m, adminUid, adminEmail),
+                                  `Soft-deleted ${m.displayName}.`
+                                )
+                              }
+                              title="Soft delete member (reversible)"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-600/60 bg-slate-800/60 hover:bg-rose-500/15 hover:border-rose-500/40 px-2 py-1 text-[11px] text-slate-300 hover:text-rose-300 disabled:opacity-40"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+
+                          {canReassign && isDeleted && !confirmingPermDelete && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  void runAction(
+                                    m.uid,
+                                    () => restoreMemberInFirestore(m, adminUid, adminEmail),
+                                    `Restored ${m.displayName}.`
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 px-2.5 py-1 text-[11px] font-medium text-emerald-300 disabled:opacity-40"
+                              >
+                                <RotateCcw className="w-3 h-3" /> Restore
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy || m.uid === adminUid}
+                                onClick={() => setConfirmDeleteUid(m.uid)}
+                                className="inline-flex items-center gap-1 rounded-md border border-rose-500/45 bg-rose-500/15 hover:bg-rose-500/25 px-2.5 py-1 text-[11px] font-medium text-rose-300 disabled:opacity-40"
+                              >
+                                <Trash2 className="w-3 h-3" /> Delete Forever
+                              </button>
+                            </>
+                          )}
+
+                          {canReassign && confirmingPermDelete && (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={async () => {
+                                  await runAction(
+                                    m.uid,
+                                    () => permanentlyDeleteMemberInFirestore(m, adminUid, adminEmail),
+                                    `Permanently deleted ${m.displayName}.`
+                                  );
+                                  setConfirmDeleteUid(null);
+                                }}
+                                className="rounded-md bg-rose-600 hover:bg-rose-500 px-2.5 py-1 text-[11px] font-semibold text-white"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteUid(null)}
+                                className="rounded-md border border-white/15 px-2 py-1 text-[11px] text-slate-300 hover:text-white"
+                              >
+                                Cancel
+                              </button>
+                            </div>
                           )}
                         </div>
                       </td>
@@ -508,16 +613,16 @@ export function AdminMemberIdPanel({
         <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
             <History className="w-3.5 h-3.5 text-[#FF9933]" />
-            Member ID Audit Log
+            Firestore Audit Log
           </h3>
           <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
             <ShieldAlert className="w-3.5 h-3.5 text-emerald-400" />
-            Non-PII ledger
+            Non-PII real-time ledger
           </span>
         </div>
         <div className="max-h-72 overflow-y-auto divide-y divide-white/8 text-xs">
           {events.length === 0 ? (
-            <p className="px-4 py-6 text-center text-slate-400">No Member ID events recorded yet.</p>
+            <p className="px-4 py-6 text-center text-slate-400">No audit events recorded yet.</p>
           ) : (
             events.map((ev) => (
               <div key={ev.id} className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -533,8 +638,8 @@ export function AdminMemberIdPanel({
                   {ev.reason && <p className="text-[11px] text-slate-400 truncate">{ev.reason}</p>}
                 </div>
                 <div className="text-right text-[11px] text-slate-500 shrink-0">
-                  <p>{ev.actorEmail || ev.actorUid}</p>
-                  <p className="font-mono">{new Date(ev.createdAt).toLocaleString()}</p>
+                  <p>{ev.performedByEmail || ev.performedBy}</p>
+                  <p className="font-mono">{formatTimestamp(ev.timestamp)}</p>
                 </div>
               </div>
             ))

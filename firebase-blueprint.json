@@ -25,8 +25,13 @@
         "initials": { "type": "string", "maxLength": 4 },
         "avatarColor": { "type": "string", "maxLength": 24 },
         "xpTotal": { "type": "integer" },
+        "xp": { "type": "integer" },
         "completedTasksCount": { "type": "integer" },
         "answersCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "issued", "approved", "revoked", "deleted"] },
+        "memberIdStatus": { "type": "string", "enum": ["pending", "issued", "approved", "revoked", "deleted"] },
+        "memberIdLocked": { "type": "boolean" },
+        "email": { "type": "string", "maxLength": 200 },
         "isPublic": { "type": "boolean" },
         "role": { "type": "string", "enum": ["student", "admin"] },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -753,6 +758,47 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["sectionKey", "isVisible", "isRemoved", "requireStudentLogin", "updatedBy", "updatedAt"]
+    },
+    "GlobalSetting": {
+      "title": "GlobalSetting",
+      "description": "Global admin toggles, Member ID governance rules, and editable configuration.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 80 },
+        "prefix": { "type": "string", "maxLength": 10 },
+        "year": { "type": "integer" },
+        "suffixLength": { "type": "integer" },
+        "autoIssueOnSignup": { "type": "boolean" },
+        "lockManualOverrides": { "type": "boolean" },
+        "mask": { "type": "string", "maxLength": 40 },
+        "showLevelXpCard": { "type": "boolean" },
+        "showEarningsWalletCard": { "type": "boolean" },
+        "showRecommendedOpportunities": { "type": "boolean" },
+        "title": { "type": "string", "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 300 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "hiddenModules": { "type": "array" },
+        "enabled": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedBy", "updatedAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable admin audit log entry for Member ID lifecycle, settings, and deletions.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetUserId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "performedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "performedByEmail": { "type": "string", "maxLength": 200 },
+        "previousMemberId": { "type": "string", "maxLength": 32 },
+        "newMemberId": { "type": "string", "maxLength": 32 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "targetUserId", "performedBy", "timestamp"]
     }
   },
   "firestore": {
@@ -927,6 +973,14 @@
     "/cms_sections/{sectionKey}": {
       "schema": { "$ref": "CmsSection" },
       "description": "Admin-managed CMS sections gated behind student login and visibility controls."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "GlobalSetting" },
+      "description": "Admin-controlled global settings, Member ID format governance, and feature flags."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "AdminAuditLog" },
+      "description": "Immutable admin audit log ledger for Member ID lifecycle, settings, and deletions."
     }
   }
 }
